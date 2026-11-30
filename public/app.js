@@ -291,6 +291,52 @@ function formDialog({ title, fields, submit = t('Guardar'), onSubmit, danger, in
 function confirmDialog(msg, yes = t('Sí, borrar')) {
   return formDialog({ title: msg, fields: [], submit: yes, danger: true, onSubmit: async () => {} }).then(v => !!v);
 }
+// v2.35.1: visor de recibos y documentos dentro de la app (foto o PDF), sin descargar nada.
+// Uso: viewFile('/files/…' o '/api/receipts/7/file', 'image/jpeg' | 'application/pdf'). Cualquier <a data-viewer> también lo abre.
+function viewFile(url, mime, title) {
+  const pdf = /pdf/.test(mime || '') || /\.pdf($|\?)/i.test(url);
+  const d = document.createElement('dialog'); d.className = 'fileview';
+  d.innerHTML = `<div class="fv-bar"><b>${esc(title || t('Recibo'))}</b><span class="row"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">↗ ${t('Abrir aparte')}</a><button type="button" class="sm" data-x>✕ ${t('Cerrar')}</button></span></div>
+    <div class="fv-body">${pdf ? `<iframe src="${esc(url)}#view=FitH" title="${esc(title || t('Recibo'))}"></iframe><p class="small muted fv-hint">${t('Si el PDF no se ve en su teléfono, toque “Abrir aparte”.')}</p>`
+      : `<img src="${esc(url)}" alt="${esc(title || t('Recibo'))}"><p class="small muted fv-hint">${t('Toque la foto para acercarla.')}</p>`}</div>`;
+  const close = () => { d.close(); d.remove(); };
+  $('[data-x]', d).onclick = close; d.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  d.addEventListener('click', e => { if (e.target === d) close(); });
+  const img = $('img', d);
+  if (img) {
+    img.onclick = () => img.classList.toggle('zoom');
+    // Si no era foto (p. ej. un PDF sin tipo conocido), se intenta como PDF; si tampoco, se avisa.
+    img.onerror = async () => {
+      const body = $('.fv-body', d);
+      let type = ''; try { const r = await fetch(url, { cache: 'no-store' }); type = r.ok ? (r.headers.get('content-type') || '') : ''; } catch { /* */ }
+      body.innerHTML = /pdf/.test(type) ? `<iframe src="${esc(url)}#view=FitH" title="${esc(title || t('Recibo'))}"></iframe><p class="small muted fv-hint">${t('Si el PDF no se ve en su teléfono, toque “Abrir aparte”.')}</p>`
+        : `<p class="empty">⚠️ ${t('No se pudo abrir el recibo. Puede que se haya borrado o que usted no tenga permiso para verlo.')}</p>`;
+    };
+  }
+  document.body.appendChild(d); d.showModal();
+}
+// Probar la AI (lectura de tickets y traducción): dice si funciona o el error exacto.
+document.addEventListener('click', async e => {
+  if (!(e.target && e.target.closest && e.target.closest('#aichk'))) return;
+  const b = e.target.closest('#aichk'); b.disabled = true; const old = b.textContent; b.textContent = '⏳ ' + t('Probando…');
+  try {
+    const r = await api('GET', '/api/ai/check');
+    const lines = [r.ok ? `✅ ${t('La AI funciona')} (${esc(r.provider)} · ${esc(r.model)}).` : `❌ ${t('La AI NO funciona')}${r.provider ? ` (${esc(r.provider)} · ${esc(r.model)})` : ''}: <b>${esc(r.error || '')}</b>`];
+    if (r.last_error) lines.push(`${t('Último error al traducir')} (${esc(String(r.last_error.at).slice(0, 16).replace('T', ' '))}): ${esc(r.last_error.msg)}`);
+    if (r.last_scan_error) lines.push(`${t('Último error al leer un ticket')} (${esc(String(r.last_scan_error.at).slice(0, 16))}): ${esc(r.last_scan_error.msg)}`);
+    if (!r.ok) lines.push(t('Si dice "credit balance" o "billing": ponga crédito en console.anthropic.com → Billing. Si dice "invalid x-api-key" o "authentication": la clave está mal copiada o se borró; haga una nueva y péguela en Render → Environment. Si dice "model": avíseme.'));
+    await formDialog({ title: t('Prueba de la AI'), fields: [], submit: t('Listo'), onSubmit: async () => {}, intro: lines.map(x => `<p>${x}</p>`).join('') });
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = old; }
+});
+document.addEventListener('click', e => {
+  const a = e.target && e.target.closest && e.target.closest('a[data-viewer]');
+  if (!a || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); viewFile(a.getAttribute('href'), a.dataset.mime || '', a.dataset.title || '');
+});
+// Botón del recibo de un gasto: la foto suelta (receipt_id) o el ticket escaneado (ticket_receipt_id).
+const receiptBtn = e => e.receipt_id ? `<a class="btn sm" data-viewer data-mime="${esc(e.receipt_file_mime || '')}" href="/files/${e.receipt_id}" title="${t('Ver recibo')}">🧾</a>`
+  : e.ticket_receipt_id && e.ticket_receipt_mime ? `<a class="btn sm" data-viewer data-mime="${esc(e.ticket_receipt_mime)}" href="/api/receipts/${e.ticket_receipt_id}/file" title="${t('Ver recibo')}">🧾</a>` : '';
 function viewPhoto(id) {
   const d = document.createElement('dialog'); d.className = 'viewer';
   d.innerHTML = `<img src="/files/${esc(id)}" alt="">`;
@@ -544,6 +590,12 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 // ================= login / configuración =================
+// v2.35.1: enlace de acceso (#/entrar/usuario/contraseña). Se lee una vez y se borra del historial enseguida.
+let ACCESS_LINK = null;
+(() => {
+  const m = /^#\/entrar\/([^/]+)\/([^/]+)$/.exec(location.hash || '');
+  if (m) { try { ACCESS_LINK = { u: decodeURIComponent(m[1]), p: decodeURIComponent(m[2]) }; } catch { /* enlace dañado */ } history.replaceState(null, '', location.pathname + '#/'); }
+})();
 async function boot() {
   const app = $('#app');
   document.documentElement.lang = LANG;
@@ -563,6 +615,12 @@ async function boot() {
     if (st.needsSetup) return viewSetup(app, st.setupAllowedHere, st.setupNeedsCode);
     return viewLogin(app);
   }
+  // Abrió un enlace de acceso de OTRA persona en un teléfono donde ya hay alguien adentro: se pregunta antes de cambiar.
+  if (ACCESS_LINK && ME && ACCESS_LINK.u.toLowerCase() !== String(ME.username || '').toLowerCase()) {
+    const ok = await confirmDialog(t('Este enlace es para entrar como “{x}”. Ahora está adentro como {y}. ¿Salir y entrar como {x}?', { x: ACCESS_LINK.u, y: ME.name }), t('Sí, cambiar'));
+    if (ok) { await api('POST', '/api/logout').catch(() => {}); ME = null; renderNav(); app.className = 'full'; return viewLogin(app); }
+  }
+  ACCESS_LINK = null;
   document.body.classList.toggle('locked', !!(ME && ME.must_change));
   if (ME.must_change) { app.className = 'full'; return viewMustChange(app); }
   CAT = await api('GET', '/api/catalog');
@@ -586,6 +644,11 @@ function viewLogin(app) {
       <a href="#" class="small" data-video="instalar" style="margin-top:.4rem">🎬 ${t('Video: cómo instalar y entrar')}</a></div>
     <div class="appver" style="text-align:center">${t('Versión')} ${esc(window.APP_VERSION || '')}</div></form></div>`;
   bindLang(app);
+  // Llegó por el enlace de acceso: se llena solo y entra.
+  if (ACCESS_LINK) {
+    $('#u').value = ACCESS_LINK.u; $('#p').value = ACCESS_LINK.p; ACCESS_LINK = null;
+    $('#le').textContent = ''; setTimeout(() => $('#lf').requestSubmit ? $('#lf').requestSubmit() : $('#lf').dispatchEvent(new Event('submit', { cancelable: true })), 150);
+  }
   $('#forgot').onclick = e => { e.preventDefault(); forgotDialog(); };
   $('#newacc').onclick = () => newAccessDialog();
   setTimeout(() => showInstall(), 1200);
@@ -869,6 +932,12 @@ async function viewJob(app, id, tab) {
   const [d, users] = await Promise.all([api('GET', `/api/jobs/${id}`), api('GET', '/api/users')]);
   const j = d.job, m = d.money;
   const workers = users.filter(u => u.role === 'worker' && u.active);
+  // Quién puede hacer una tarea: dueños y PM (planos, permisos…) y subs/trabajadores. v2.35.2
+  const assignable = [
+    ...users.filter(u => u.active && !u.is_agent && u.role === 'owner').map(u => ({ ...u, tag: t('dueño') })),
+    ...users.filter(u => u.active && !u.is_agent && u.role === 'pm' && (u.pm_all || j.pm_id === u.id)).map(u => ({ ...u, tag: 'PM' })),
+    ...workers.map(u => ({ ...u, tag: u.trade || '' })),
+  ];
   const reload = () => viewJob(app, id, tab);
   app.innerHTML = `<a href="#/obras" class="small">← ${t('Obras')}</a>
   <div class="row between" style="margin-top:.3rem"><div><h1 style="margin:0">${esc(j.client_name)}</h1>
@@ -896,7 +965,7 @@ async function viewJob(app, id, tab) {
   const box = $('#tab');
   const tabs = { tareas: async (box, d, o) => { await tabTasks(box, d, o); await roughinCard(box, o.id, o.reload).catch(e => console.error(e)); if (ME.role === 'owner' && ['activo', 'terminado'].includes(d.job.status)) await closeoutCard(box, o.id); }, gastos: tabExpenses, subs: async (box, d, o) => { await tabSubs(box, d, o); if (ME.role === 'owner') await jobLaborCard(box, o.id); }, cambios: tabChanges, pagos: tabPayments, fotos: tabPhotos, casos: tabCases, datos: tabData, presupuesto: tabBudget, permisos: tabPermits, planos: tabPlans, documentos: tabDocuments, diario: tabDaily, historial: tabHistory, materiales: async (box, d, o) => { await tabMaterials(box, d, o); if (BOSS()) await selectionsCard(box, o.id, d).catch(e => console.error(e)); await jobToolsCard(box, o.id).catch(e => console.error(e)); }, propuesta: tabProposal, partidas: async (box, d, o) => { await tabLines(box, d, o); if (ME.role === 'owner') { const p = document.createElement('p'); p.className = 'small muted'; p.innerHTML = `${t('¿Prefiere verlo por categoría de gasto?')} <a href="#/obra/${o.id}/presupuesto">${t('Presupuesto por categoría')}</a>`; box.appendChild(p); } } };
   if (ME.role === 'owner') splitStrip($('#splitbox'), id).catch(() => {});
-  await (tabs[tab] || tabTasks)(box, d, { id, workers, users, reload });
+  await (tabs[tab] || tabTasks)(box, d, { id, workers, users, assignable, reload });
   if (!tabs[tab] || tab === 'tareas') await planCard(box, d, { id, workers, reload });
   if (tab === 'datos' && ME.role === 'owner') await closeoutCards(box, d, id).catch(e => console.error(e));
   if (j.lead_new) api('POST', `/api/jobs/${id}/lead-seen`).catch(() => {});
@@ -921,8 +990,8 @@ function taskPhotos(d, taskId) {
 }
 function bindPhotoViews(root) { $$('[data-view]', root).forEach(i => { i.onclick = () => viewPhoto(i.dataset.view); }); }
 
-function tabTasks(box, d, { id, workers, reload }) {
-  const wopts = [['', t('— sin asignar —')], ...workers.map(w => [w.id, w.name + (w.trade ? ` (${w.trade})` : '')])];
+function tabTasks(box, d, { id, workers, assignable, reload }) {
+  const wopts = [['', t('— sin asignar —')], ...(assignable || workers).map(w => [w.id, w.name + (w.tag || w.trade ? ` (${w.tag || w.trade})` : '')])];
   const ST = TASK_STATUS();
   box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Tareas')}</h2><button class="primary" id="at">${t('+ Tarea')}</button></div>
     ${d.tasks.length ? d.tasks.map((x, i) => `<div class="task ${x.status} ${x.sel_late ? 'sel-late' : ''}" data-id="${x.id}"><div class="n">${x.status === 'hecho' ? '✓' : i + 1}</div>
@@ -991,7 +1060,7 @@ function tabExpenses(box, d, { id, reload }) {
       ${list.map(e => `<tr data-id="${e.id}"><td class="nowrap" data-l="${t('Fecha')}">${fdate(e.date)}</td><td class="what">${esc(e.description)}<div class="small muted">${esc(e.vendor)}${e.ticket ? ' #' + esc(e.ticket) : ''}${e.tax_cents ? ' · ' + t('impuesto {m}', { m: fmt(e.tax_cents) }) : ''}${e.sub_name ? ' · Sub: ' + esc(e.sub_name) : ''}</div></td>
         <td data-l="${t('Categoría')}">${esc(catLabel(e.category))}</td><td data-l="${t('Compró')}">${esc(e.bought_by)}${e.created_by_name && e.created_by_name !== e.bought_by ? `<div class="small muted">${t('registró {x}', { x: esc(e.created_by_name) })}</div>` : ''}</td>
         <td class="num" data-l="${t('Monto')}">${fmt(e.amount_cents)}</td>
-        <td class="nowrap acts">${e.receipt_id ? `<button class="sm" data-view="${e.receipt_id}" title="${t('Ver recibo')}">🧾</button>` : ''}<button class="sm" data-ed>✎</button><button class="sm danger" data-del>✕</button></td></tr>`).join('')}
+        <td class="nowrap acts">${receiptBtn(e)}<button class="sm" data-ed>✎</button><button class="sm danger" data-del>✕</button></td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="4">${t('Total')}${g !== 'todo' ? ' · ' + esc(EXP_GROUPS().find(x => x[0] === g)[1]) : ''}</td><td class="num">${fmt(g === 'todo' ? d.money.spent : shown)}</td><td></td></tr></tfoot></table></div>`
     : `<p class="empty">${d.expenses.length ? t('No hay gastos de este tipo en la obra.') : t('Sin gastos registrados.')}</p>`}</div>`;
   $$('[data-grp]', box).forEach(b => { b.onclick = () => { tabExpenses.g = b.dataset.grp; tabExpenses(box, d, { id, reload }); }; });
@@ -1330,6 +1399,7 @@ async function viewAccount(app) {
   ME = (await api('GET', '/api/status')).user;
   app.innerHTML = `<h1>${t('Mi cuenta')}</h1><div class="grid two">
     ${ME.role === 'sales' ? `<div class="card"><h2>🏛️ ${t('Inspecciones de la ciudad')}</h2><p class="small muted">${t('Si su ciudad pide una inspección que no está aquí, agréguela. Después sale en la pregunta de cada obra, en su lugar entre los trades.')}</p><a class="btn" href="#/inspecciones">${t('Lista de inspecciones')}</a></div>` : ''}
+    ${typeof videosCard === 'function' ? videosCard(ME.role) : ''}
     <div class="card"><h2>${t('Idioma')}</h2><p class="small muted">${t('Se guarda en su usuario: la app se abrirá en este idioma en cualquier computadora o teléfono.')}</p>
       <div class="row"><button class="${LANG === 'es' ? 'primary' : ''}" data-setlang="es">Español</button><button class="${LANG === 'en' ? 'primary' : ''}" data-setlang="en">English</button></div></div>
     <form class="card" id="pwf"><h2>${t('Cambiar contraseña')}</h2><div class="error" id="pwe"></div>
@@ -1458,7 +1528,8 @@ async function viewWorkerHome(app) {
     ${done.length ? `<details class="card more"><summary>${ico('check', 'h')} ${t('Obras terminadas')} (${done.length})</summary>${done.map(card).join('')}</details>` : ''}
     <div id="w_cases"></div><div id="w_plan"></div>`;
   const pick = title => pickJob(now.length ? now : jobs, title);
-  $('[data-tile="ticket"]', app).onclick = async () => { const j = now.length === 1 ? now[0] : null; scanFlow(j ? j.id : null, () => viewWorkerHome(app)); };
+  // Primero la obra (botones grandes) para que el ticket quede donde debe; con una sola obra no pregunta.
+  $('[data-tile="ticket"]', app).onclick = async () => { const j = (now.length || jobs.length) ? await pick(t('¿De qué obra es el ticket?')) : null; if ((now.length || jobs.length) && !j) return; scanFlow(j ? j.id : null, () => viewWorkerHome(app)); };
   $('[data-tile="foto"]', app).onclick = async () => { const j = await pick(t('¿De qué obra es la foto?')); if (!j) return; const d = await api('GET', `/api/jobs/${j.id}`); photoUploadDialog(j.id, d, null, () => viewWorkerHome(app)); };
   $('[data-tile="problema"]', app).onclick = async () => { const j = await pick(t('¿En qué obra es el problema?')); if (!j) return; newCaseDialog({ jobId: j.id, after: () => viewWorkerHome(app) }); };
   const reload = () => viewWorkerHome(app);
@@ -2072,7 +2143,7 @@ function docDetail(d) {
     ${d.prev ? `<div class="compare"><b>${t('Corrección')}:</b> ${t('antes {a} → ahora {b}', { a: fmt(d.prev.total_cents), b: `<b>${fmt(d.total_cents)}</b>` })}
       <div class="small muted">${t('Antes')}: ${d.prev.lines.map(l => `${esc(l.desc)} (${l.qty} × ${fmt(l.unit_cents)})`).join(' · ')}</div></div>` : ''}
     <p class="row"><a class="btn sm primary" target="_blank" rel="noopener" href="${pdfLink(d)}">📄 ${t('PDF para imprimir')}</a>
-    ${d.file_id ? `<a class="btn sm" target="_blank" rel="noopener" href="/files/${d.file_id}">${d.file_mime === 'application/pdf' ? '📎 ' + t('PDF que mandó el sub') : '🧾 ' + t('Ver foto')}</a>` : ''}</p>
+    ${d.file_id ? `<a class="btn sm" data-viewer data-mime="${esc(d.file_mime || '')}" href="/files/${d.file_id}">${d.file_mime === 'application/pdf' ? '📎 ' + t('PDF que mandó el sub') : '🧾 ' + t('Ver foto')}</a>` : ''}</p>
     ${d.history && d.history.length ? `<details class="hist"><summary>${t('Historial')} (${d.history.length})</summary><ul>${d.history.map(h => `<li><span class="small muted">${fdate(h.at.slice(0, 10))}</span>
       ${esc(HIST()[h.action] || h.action)}${h.user_name ? ' · ' + esc(h.user_name) : ''}${h.total_before != null && h.total_after != null && h.total_before !== h.total_after ? ` · ${fmt(h.total_before)} → ${fmt(h.total_after)}` : ''}${h.note ? ` · “${esc(h.note)}”` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
@@ -2301,13 +2372,15 @@ async function scanResults(list, after) {
       if (s.status === 'descartado') return `<div class="scan small muted">${t('Descartado')}</div>`;
       return `<div class="scan todo" data-i="${i}"><div>${s.job && !s.duplicate ? `<b>👀 ${t('Revise y toque Guardar')}</b> <span class="small muted">· ${t('la app cree que es de')} <b>${esc(s.job.client_name)}</b></span>` : `<b>${t('Por asignar')}</b> ${s.job ? `<span class="small muted">· ${t('sugerida')}: ${esc(s.job.client_name)} (${WHY()[s.why] || ''})</span>` : ''}`}</div>
         ${s.duplicate ? `<div class="compare small">⚠️ ${s.duplicate.same_scan ? t('Esta misma foto ya se había escaneado.') : t('Parece repetido: ya hay un gasto de {m} el {d} en {x}.', { m: fmt(s.duplicate.amount_cents), d: fdate(s.duplicate.date), x: esc(s.duplicate.client_name) })}</div>` : ''}
-        ${s.error || !s.data ? `<div class="small muted">${t('No se pudo leer el ticket solo: llene los datos.')}</div>` : ''}
+        ${s.error || !s.data ? (ME.role === 'worker'
+          ? `<div class="scan-help">📷 ${t('La app no pudo leer este ticket.')} ${t('Si sabe el total, escríbalo y toque Guardar. Si no, toque “Que lo termine la oficina”.')}</div>`
+          : `<div class="small muted">${t('No se pudo leer el ticket solo: llene los datos.')}</div>${s.why === 'oficina' ? `<div class="small">📨 ${t('El sub lo mandó para que la oficina lo termine.')}</div>` : ''}`) : ''}
         <div class="fields"><div class="field full"><label>${t('Obra')}</label><select data-k="job_id"><option value="">—</option>${opts(s.job_id)}</select></div>
         <div class="field"><label>${t('Monto ($)')}</label><input data-k="amount" inputmode="decimal" value="${da.total_cents ? (da.total_cents / 100).toFixed(2) : ''}"></div>
         <div class="field"><label>${t('Fecha')}</label><input data-k="date" type="date" value="${esc(da.date || today())}"></div>
         <div class="field"><label>${t('Dónde')}</label><input data-k="vendor" value="${esc(da.vendor || '')}"></div>
         <div class="field"><label>${t('Categoría')}</label><select data-k="category">${CATS().filter(c => BOSS() || c.key !== 'subcontratistas').map(c => `<option value="${c.key}" ${c.key === (da.category || 'material') ? 'selected' : ''}>${esc(L(c))}</option>`).join('')}</select></div></div>
-        <div class="row"><a class="btn sm" target="_blank" rel="noopener" href="/api/scans/${s.id}/file">🧾 ${t('Ver ticket')}</a><button type="button" class="sm" data-full>➗ ${t('Con número / dividir')}</button><button type="button" class="sm danger" data-disc>${t('Descartar')}</button><button type="button" class="sm primary" data-save>✓ ${t('Guardar gasto')}</button></div></div>`;
+        <div class="row"><a class="btn sm" data-viewer data-mime="${esc(s.mime || '')}" href="/api/scans/${s.id}/file">🧾 ${t('Ver ticket')}</a><button type="button" class="sm" data-full>➗ ${t('Con número / dividir')}</button>${ME.role === 'worker' && s.why !== 'oficina' ? `<button type="button" class="sm" data-office>📨 ${t('Que lo termine la oficina')}</button>` : ''}<button type="button" class="sm danger" data-disc>${t('Descartar')}</button><button type="button" class="sm primary" data-save>✓ ${t('Guardar gasto')}</button></div></div>`;
     }).join('')}<div class="foot"><button class="primary" type="submit">${t('Listo')}</button></div></form>`;
     $$('.scan[data-i]', d).forEach(el => {
       const i = Number(el.dataset.i), s = list[i];
@@ -2320,6 +2393,7 @@ async function scanResults(list, after) {
         } catch (e) { toast(e.message, true); }
       };
       const fu = $('[data-full]', el); if (fu) fu.onclick = async () => { const r = await receiptDialog({ scan: s }); if (r && !r.pending) { list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: (s.data || {}).vendor, amount_cents: r.total_cents, date: (s.data || {}).date } }; render(); } };
+      const of = $('[data-office]', el); if (of) of.onclick = async () => { try { list[i] = await api('POST', `/api/scans/${s.id}/office`); toast(t('Listo: la oficina lo termina.')); render(); } catch (e) { toast(e.message, true); } };
       const ds = $('[data-disc]', el); if (ds) ds.onclick = async () => { await act(() => api('POST', `/api/scans/${s.id}/discard`)); list[i] = { ...s, status: 'descartado' }; render(); };
       const mv = $('[data-move]', el); if (mv) mv.onclick = async () => {
         try { list[i] = await api('POST', `/api/scans/${s.id}/move`, { job_id: Number($('[data-mv]', el).value) }); toast(t('Movido')); render(); } catch (e) { toast(e.message, true); }
@@ -2328,17 +2402,24 @@ async function scanResults(list, after) {
   };
   render();
   document.body.appendChild(d);
+  d.addEventListener('close', () => {
+    // Un sub que cierra sin guardar: el ticket no se pierde, se le manda a la oficina para que lo termine.
+    if (ME.role === 'worker') { const left = list.filter(x => x.status === 'por_asignar' && x.why !== 'oficina'); if (left.length) { Promise.all(left.map(x => api('POST', `/api/scans/${x.id}/office`).catch(() => {}))).then(() => toast(t('Su ticket quedó para que la oficina lo termine.'))); } }
+  }, { once: true });
   d.addEventListener('close', () => { d.remove(); if (after) after(); ME.pending !== undefined && api('GET', '/api/status').then(st => { ME.pending = st.user.pending; renderNav(); }).catch(() => {}); });
   d.showModal();
 }
 // Dueño: tickets que esperan obra.
 async function ownerScansCard(box, refresh) {
-  const all = await api('GET', '/api/scans');
+  const [all, st] = await Promise.all([api('GET', '/api/scans'), api('GET', '/api/scans/status').catch(() => ({ ai: true }))]);
   const todo = all.filter(s => s.status === 'por_asignar');
   if (!todo.length) { box.remove(); return; }
   box.className = 'card notices';
-  box.innerHTML = `<div class="row between"><h2>📷 ${t('Tickets por asignar')}</h2><button class="sm primary" data-all>${t('Revisar ({n})', { n: todo.length })}</button></div>
-    ${todo.slice(0, 5).map(s => `<div class="notice small"><span>${scanSummary(s)} · ${esc(s.by_name || '')}${s.job ? ' · ' + t('sugerida') + ': ' + esc(s.job.client_name) : ''}${s.duplicate ? ' · ⚠️ ' + t('posible repetido') : ''}</span></div>`).join('')}`;
+  const why = s => [s.why === 'oficina' ? `📨 ${t('el sub pidió que la oficina lo termine')}` : '', (s.error || !s.data) ? `⚠️ ${t('no se pudo leer')}${s.error ? ': ' + esc(s.error.slice(0, 140)) : ''}` : s.job ? `${t('sugerida')}: ${esc(s.job.client_name)}` : t('sin obra')].filter(Boolean).join(' · ');
+  box.innerHTML = `<div class="row between"><h2>📷 ${t('Tickets por terminar')}</h2><button class="sm primary" data-all>${t('Revisar ({n})', { n: todo.length })}</button></div>
+    ${st.ai === false ? `<p class="small neg">⚠️ ${t('La lectura automática de tickets está apagada: falta la clave de AI en el servidor (Render → Environment). Mientras tanto, los tickets hay que llenarlos a mano.')}</p>` : todo.some(s => s.error) && BOSS() && !ME.isPm ? `<p class="small">${t('Algunos tickets no se pudieron leer.')} <button type="button" class="sm" id="aichk">🧪 ${t('Probar la AI')}</button></p>` : ''}
+    ${todo.slice(0, 6).map(s => `<div class="scanrow"><a class="scanthumb" data-viewer data-mime="${esc(s.mime || '')}" href="/api/scans/${s.id}/file">${/pdf/.test(s.mime || '') ? '📄' : `<img src="/api/scans/${s.id}/file" alt="" loading="lazy">`}</a>
+      <div class="small"><b>${esc(s.by_name || '')}</b> · ${fdate(String(s.created_at || '').slice(0, 10))}<div>${scanSummary(s)}</div><div class="muted">${why(s)}${s.duplicate ? ' · ⚠️ ' + t('posible repetido') : ''}</div></div></div>`).join('')}`;
   $('[data-all]', box).onclick = () => scanResults(todo, refresh);
 }
 // Botón flotante de escanear (teléfono).
@@ -2884,7 +2965,7 @@ async function settingsCard(app) {
     <tr><th>${t('Otras formas de pago')}</th><td style="white-space:pre-wrap">${s.pay_info ? esc(s.pay_info) : '—'}</td></tr>` : ''}
     <tr><th>${t('Link de reseñas de Google')}</th><td>${s.review_link ? esc(s.review_link) : '—'}</td></tr>
     <tr><th>${t('Teléfono de la empresa')}</th><td>${s.company_phone ? esc(s.company_phone) : '—'}</td></tr></tbody></table>
-    <div class="row" style="margin-top:.6rem"><button class="sm" data-ed>${t('Editar')}</button>${!ME.isPm ? `<a class="btn sm" href="#/listas">🏷️ ${t('Categorías y listas')}</a>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="/cotizar.html">🌐 ${t('Ver formulario para su página web')}</a></div>
+    <div class="row" style="margin-top:.6rem"><button class="sm" data-ed>${t('Editar')}</button>${!ME.isPm ? `<a class="btn sm" href="#/listas">🏷️ ${t('Categorías y listas')}</a>` : ''}${!ME.isPm ? `<button type="button" class="sm" id="aichk">🧪 ${t('Probar la AI')}</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="/cotizar.html">🌐 ${t('Ver formulario para su página web')}</a></div>
     <p class="small muted">${t('Formulario de cotización para su página web: {url} — póngalo como botón "Pida su cotización" en su sitio. Cada solicitud llega aquí como prospecto nuevo.', { url: location.origin + '/cotizar.html' })}</p>`;
   app.appendChild(box);
   $('[data-ed]', box).onclick = async () => {

@@ -782,25 +782,41 @@ function viewMustChange(app) {
 // Mostrar la contraseña temporal y mandarla por WhatsApp o mensaje, en el idioma de la persona.
 async function showTempAccess(r) {
   const u = r.user, lang = u.lang || 'es';
+  // v2.35.1: enlace que entra solo (ya lleva usuario y contraseña temporal). La persona no tiene que copiar nada a mano.
+  // Va después del # para que nunca llegue al servidor ni a sus registros; al abrirlo, la app lo borra del historial.
+  const link = `${location.origin}/#/entrar/${encodeURIComponent(u.username)}/${encodeURIComponent(r.temp)}`;
+  const vars = { n: u.name.split(' ')[0], co: COMPANY.name, url: location.origin, u: u.username, p: r.temp, link };
   const msg = r.invite
-    ? tl(lang, 'Hola {n}, ya tiene acceso a la app de {co}. Ábrala aquí: {url} · Usuario: {u} · Contraseña temporal: {p} (vale 7 días). Al entrar la primera vez le pedirá poner su propia contraseña.', { n: u.name.split(' ')[0], co: COMPANY.name, url: location.origin, u: u.username, p: r.temp })
-    : tl(lang, 'Hola {n}, este es su acceso a la app de Elevated Exteriors: {url} · Usuario: {u} · Contraseña temporal: {p} (vale 24 horas). Al entrar le pedirá poner una nueva.', { n: u.name.split(' ')[0], url: location.origin, u: u.username, p: r.temp });
+    ? tl(lang, 'Hola {n}, ya tiene acceso a la app de {co}. Toque este enlace para entrar (ya lleva su usuario y contraseña): {link} — Si no abre, entre a {url} con el usuario {u} y la contraseña temporal {p} (vale 7 días). Al entrar la primera vez le pedirá poner su propia contraseña.', vars)
+    : tl(lang, 'Hola {n}, este es su acceso nuevo a la app de {co}. Toque este enlace para entrar (ya lleva su usuario y contraseña): {link} — Si no abre, entre a {url} con el usuario {u} y la contraseña temporal {p} (vale 24 horas). Al entrar le pedirá poner una nueva.', vars);
   if (BOSS() && !SMSST) await loadSmsStatus();
   const canSms = u.phone && SMSST && SMSST.enabled;
+  const cp = (k, label) => `<button type="button" class="sm" data-cp="${k}" title="${esc(t('Copiar'))}">📋 ${label}</button>`;
   await formDialog({ title: r.invite ? t('Mándele su acceso a {x}', { x: u.name }) : t('Acceso temporal para {x}', { x: u.name }), submit: t('Listo'), fields: [], onSubmit: async () => {},
-    intro: `<div class="tempbox"><div><span class="muted small">${t('Usuario')}</span><b>${esc(u.username)}</b></div><div><span class="muted small">${t('Contraseña temporal')}</span><b class="mono">${esc(r.temp)}</b></div></div>
+    intro: `<div class="tempbox"><div><span class="muted small">${t('Usuario')}</span><b>${esc(u.username)}</b>${cp('u', t('Copiar'))}</div><div><span class="muted small">${t('Contraseña temporal')}</span><b class="mono">${esc(r.temp)}</b>${cp('p', t('Copiar'))}</div></div>
+      <div class="accesslink"><span class="small muted">🔗 ${t('Enlace que entra solo (lleva usuario y contraseña)')}</span><code>${esc(link)}</code>${cp('l', t('Copiar enlace'))}</div>
       <p class="small muted">${r.invite ? t('Vale 7 días. Al entrar la primera vez, la app le pide poner su propia contraseña; usted nunca la sabrá. Si se le vence, dele otra desde Equipo y accesos → ✎ → Contraseña temporal.') : t('Vale 24 horas. Al entrar, la app le pedirá poner su propia contraseña. Sus sesiones abiertas se cerraron.')}</p>
-      <div class="card small" style="white-space:pre-wrap">${esc(msg)}</div>
-      <p class="row wrap">${canSms ? `<button type="button" class="btn primary" id="sendacc" data-uid="${u.id}">💬 ${t('Mandar por texto desde la app')}</button>` : ''}${u.phone ? `<a class="btn${canSms ? '' : ' primary'}" target="_blank" rel="noopener" href="${waLink(u.phone, msg)}">WhatsApp</a><a class="btn" href="sms:${esc(u.phone.replace(/[^\d+]/g, ''))}?&body=${encodeURIComponent(msg)}">SMS</a>` : `<span class="small">${t('Esta persona no tiene teléfono guardado: dígaselo en persona o por llamada.')}</span>`}
-      <button type="button" class="btn" id="cpy">${t('Copiar mensaje')}</button></p>` });
+      <div class="card small accmsg" style="white-space:pre-wrap">${esc(msg)}</div>
+      <p class="row wrap">${canSms ? `<button type="button" class="btn primary" id="sendacc" data-uid="${u.id}">💬 ${t('Mandar por texto desde la app')}</button>` : ''}${u.phone ? `<a class="btn${canSms ? '' : ' primary'}" target="_blank" rel="noopener" href="${waLink(u.phone, msg)}">WhatsApp</a><a class="btn" href="sms:${esc(u.phone.replace(/[^\d+]/g, ''))}?&body=${encodeURIComponent(msg)}">SMS</a>` : `<span class="small">${t('Esta persona no tiene teléfono guardado: mándele el mensaje por WhatsApp o compártalo.')}</span>`}
+      ${navigator.share ? `<button type="button" class="btn" data-share>📤 ${t('Compartir')}</button>` : ''}<button type="button" class="btn" id="cpy">📋 ${t('Copiar mensaje')}</button></p>`,
+    onOpen: d => {
+      const val = { u: u.username, p: r.temp, l: link };
+      $$('[data-cp]', d).forEach(b => { b.onclick = () => copyText(val[b.dataset.cp]).then(ok => toast(ok ? t('Copiado') : t('No se pudo copiar'), !ok)); });
+      const sh = $('[data-share]', d); if (sh) sh.onclick = () => navigator.share({ text: msg }).catch(() => {});
+    } });
+}
+// Copiar al portapapeles (con plan B para teléfonos viejos).
+async function copyText(txt) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); return true; } } catch { /* plan B */ }
+  try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch { return false; }
 }
 document.addEventListener('click', async e => {
   const b = e.target && e.target.closest && e.target.closest('#sendacc'); if (!b) return;
-  const box = b.closest('dialog').querySelector('.card.small'); b.disabled = true;
+  const box = b.closest('dialog').querySelector('.accmsg') || b.closest('dialog').querySelector('.card.small'); b.disabled = true;
   try { await api('POST', '/api/sms/send', { user_id: Number(b.dataset.uid), body: box.textContent, translate: false }); b.textContent = '✅ ' + t('Mandado'); toast(t('Mandado')); }
   catch (err) { b.disabled = false; toast(err.message, true); }
 });
-document.addEventListener('click', e => { if (e.target && e.target.id === 'cpy') { const box = e.target.closest('dialog').querySelector('.card.small'); navigator.clipboard && navigator.clipboard.writeText(box.textContent).then(() => toast(t('Copiado'))); } });
+document.addEventListener('click', e => { if (e.target && e.target.id === 'cpy') { const box = e.target.closest('dialog').querySelector('.accmsg') || e.target.closest('dialog').querySelector('.card.small'); copyText(box.textContent).then(ok => toast(ok ? t('Copiado') : t('No se pudo copiar'), !ok)); } });
 async function accessRequestsCard(box, after) {
   if (!ME || ME.role !== 'owner') { box.remove(); return; }
   const list = await api('GET', '/api/access-requests');
@@ -2024,7 +2040,7 @@ async function viewCompanyMoney(app, mode) {
       ${d.rows.length ? `<div class="table-wrap"><table class="exptable"><thead><tr><th>${t('Fecha')}</th><th>${t('Qué')}</th><th>${t('Categoría')}</th><th>${t('Cómo se pagó')}</th><th class="num">${t('Monto')}</th><th></th></tr></thead><tbody>
         ${d.rows.map(c => `<tr data-id="${c.id}"><td class="nowrap" data-l="${t('Fecha')}">${fdate(c.date)}</td><td class="what">${esc(c.description)}<div class="small muted">${esc(c.vendor)}${c.ticket ? ' #' + esc(c.ticket) : ''}</div></td>
           <td data-l="${t('Categoría')}">${esc(ccat(c.category))}</td><td data-l="${t('Cómo se pagó')}">${esc(pay(c.pay_method))}</td><td class="num" data-l="${t('Monto')}">${fmt(c.amount_cents)}</td>
-          <td class="nowrap acts">${c.has_file ? `<a class="btn sm" target="_blank" rel="noopener" href="/api/receipts/${c.receipt_id}/file" title="${t('Ver recibo')}">🧾</a>` : ''}<button class="sm" data-ed>✎</button>${c.receipt_id ? '' : '<button class="sm danger" data-del>✕</button>'}</td></tr>`).join('')}
+          <td class="nowrap acts">${c.has_file ? `<a class="btn sm" data-viewer data-mime="${esc(c.mime || '')}" href="/api/receipts/${c.receipt_id}/file" title="${t('Ver recibo')}">🧾</a>` : ''}<button class="sm" data-ed>✎</button>${c.receipt_id ? '' : '<button class="sm danger" data-del>✕</button>'}</td></tr>`).join('')}
       </tbody></table></div>` : `<p class="empty">${t('No hay gastos de la empresa en este rango.')}</p>`}</div>`;
     const fields = (c = {}) => [
       { name: 'date', label: t('Fecha'), type: 'date', required: true, value: c.date || today() },
@@ -2052,7 +2068,7 @@ async function viewCompanyMoney(app, mode) {
         ${rows.map(r => `<tr data-id="${r.id}"><td class="nowrap" data-l="${t('Fecha')}">${fdate(r.date)}</td><td class="what"><b>${esc(r.vendor)}</b>${r.ticket ? ' #' + esc(r.ticket) : ` <span class="badge b-late">${t('sin número')}</span>`}${r.dup_reason ? ` <span class="badge b-late" title="${esc(r.dup_reason)}">${t('duplicado autorizado')}</span>` : ''}<div class="small muted">${t('registró {x}', { x: esc(r.by_name || '') })}</div></td>
           <td data-l="${t('A dónde fue')}" class="small">${r.lines.map(l => `${where(l)} ${fmt(l.amount_cents)}`).join('<br>')}</td><td data-l="${t('Cómo se pagó')}">${esc(pay(r.pay_method))}</td>
           <td class="num" data-l="${t('Impuesto')}">${fmt(r.tax_cents)}</td><td class="num" data-l="${t('Total')}"><b>${fmt(r.total_cents)}</b></td>
-          <td class="nowrap acts">${r.has_file ? `<a class="btn sm" target="_blank" rel="noopener" href="/api/receipts/${r.id}/file" title="${t('Ver recibo')}">🧾</a>` : `<span class="badge b-late" title="${t('Sin foto')}">📷?</span>`}<button class="sm danger" data-del>✕</button></td></tr>`).join('')}
+          <td class="nowrap acts">${r.has_file ? `<a class="btn sm" data-viewer data-mime="${esc(r.mime || '')}" href="/api/receipts/${r.id}/file" title="${t('Ver recibo')}">🧾</a>` : `<span class="badge b-late" title="${t('Sin foto')}">📷?</span>`}<button class="sm danger" data-del>✕</button></td></tr>`).join('')}
       </tbody></table></div>` : `<p class="empty">${t('No hay tickets en este rango.')}</p>`}</div>`;
     $$('tr[data-id]', app).forEach(tr => { const r = rows.find(x => x.id === Number(tr.dataset.id));
       $('[data-del]', tr).onclick = async () => { if (await confirmDialog(t('¿Borrar el ticket de {x} por {m}? También se borran sus gastos en obras y en la empresa.', { x: r.vendor, m: fmt(r.total_cents) }))) act(() => api('DELETE', `/api/receipts/${r.id}`), t('Borrado')).then(() => viewCompanyMoney(app, mode)); }; });
@@ -2859,7 +2875,7 @@ async function reviewHomeCard(app) {
       <p class="small muted">${t('Ya cuentan en la obra. Revise que estén bien; si algo está mal, ábralo en la obra para corregirlo o borrarlo.')}</p>
       ${rows.map(e => `<div class="rev-row" data-id="${e.id}"><div><b>${fmt(e.amount_cents)}</b> · ${esc(e.description)}${e.vendor ? ` · ${esc(e.vendor)}` : ''}
         <div class="small muted">${esc(e.by_name || '')} · ${esc(e.client_name)} · ${fdate(e.date)}${e.reimburse ? ` · <b>${t('pide reembolso')}</b>` : ''}</div></div>
-        <div class="row">${e.file_id ? `<a class="btn sm" href="/files/${e.file_id}" target="_blank">📷</a>` : ''}<a class="btn sm" href="#/obra/${e.job_id}/gastos">${t('Abrir')}</a><button class="sm primary" data-ok>✓ ${t('Está bien')}</button></div></div>`).join('')}`;
+        <div class="row">${receiptBtn({ receipt_id: e.file_id, receipt_file_mime: e.file_mime, ticket_receipt_id: e.ticket_receipt_id, ticket_receipt_mime: e.ticket_receipt_mime })}<a class="btn sm" href="#/obra/${e.job_id}/gastos">${t('Abrir')}</a><button class="sm primary" data-ok>✓ ${t('Está bien')}</button></div></div>`).join('')}`;
     $$('.rev-row', c).forEach(el => { $('[data-ok]', el).onclick = async () => { await act(() => api('POST', `/api/expenses/${el.dataset.id}/reviewed`), t('Revisado')); draw(rows.filter(x => String(x.id) !== el.dataset.id)); }; });
   };
   draw(list); putTop(app, c);

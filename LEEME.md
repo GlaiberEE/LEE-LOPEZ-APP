@@ -51,6 +51,55 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.37.0: videos de Ayuda con voz de persona
+
+- Los 5 videos (instalar, dueños, PM, subs, clientes) ahora traen **voz grabada** (Dalia en español, Jenny en inglés) y música suave abajo. Ya no se usa la voz del teléfono.
+- **Cada pantalla dura exactamente lo que dura su explicación** (tiempos de `scene_timings.json`). La voz no se estiró ni se cambió.
+- **Reproductor**: botón grande ▶/⏸, abajo el texto de lo que se dice, "Escenas" para saltar a una parte, velocidad 0.75x / 1x / 1.25x, botones ES / EN. **No arranca solo** y no baja el video hasta que se toca ▶.
+- **Quién ve qué** (lo revisa el servidor, `lib/videos.js`):
+  - Dueños, admin y contadora: todos.
+  - PM: instalar y PM.
+  - Subs y trabajadores: instalar y subs.
+  - Clientes: instalar y clientes. **Nunca** los de dueños, PM o subs.
+  - Vendedores: instalar y clientes (para enseñárselo al cliente).
+  - Sin entrar a la app: solo "instalar" (para mandarlo por WhatsApp). Por eso el botón de WhatsApp solo sale en ese video.
+- En **Ayuda** (botón ?) sale primero y grande el video de su papel. También está en **Mi cuenta → Videos de ayuda**.
+- Los audios originales de Grok se guardan aparte (no van en la app para que pese menos).
+
+## Nuevo en v2.35.5: video para clientes
+
+- **Ayuda → Videos → Para clientes** (español e inglés, unos 2 minutos): su proyecto, lo que falta escoger, aprobar y firmar change orders, preguntas, novedades, reporte del día, avance, fotos, su cuenta y pagos, materiales, garantías y PDF.
+- Lo ven los clientes, los dueños, los PMs y los vendedores (para enseñárselo al cliente).
+- El guion para la voz (Grok) ahora trae 5 videos = 10 audios.
+
+## Nuevo en v2.35.4: videos con voz y música
+
+- Los videos de Ayuda tienen **voz** que lee cada paso, en español o inglés, y **música suave** de fondo.
+- La voz es la del teléfono o la computadora de quien mira (no se paga nada ni usa la clave de AI). En iPhone y Android suele sonar natural.
+- Botón **🔊 Voz: sí / 🔇 Voz: no**. Si la voz no ha terminado cuando cambia la escena, el video espera.
+- El guion hablado está en `public/tutoriales/<idioma>/<video>.voz.json`.
+
+## Nuevo en v2.35.3: probar la AI
+
+- **🧪 Probar la AI** (Ajustes de la empresa, y en Tickets por terminar cuando algún ticket no se pudo leer): hace una prueba pequeña y dice si la AI funciona o el **error exacto**.
+  - "credit balance" / "billing": ponga crédito en console.anthropic.com → Billing.
+  - "invalid x-api-key" / "authentication": la clave está mal copiada o se borró; haga una nueva y péguela en Render → Environment (`ANTHROPIC_API_KEY`), sin espacios.
+- **Qué traduce la app:** lo que la gente escribe para otros (casos, avisos, notas del día, avisos al cliente, mensajes, notas de selecciones). Los menús y botones ya vienen traducidos. **No** traduce nombres de partidas, materiales, descripciones de gastos ni nombres de tareas que ustedes escriben: eso queda como se escribió.
+- La traducción se hace en segundo plano: la primera vez puede salir el original; al volver a abrir ya sale traducido (y queda guardado).
+
+## Nuevo en v2.35.2: tareas para dueños y PM
+
+- En la tarea, **"Quién la hace"** ya incluye a los **dueños** y al **PM de la obra** (por ejemplo, Jack con planos y el permiso), no solo a los subs. Un PM que no tiene la obra no aparece (no la vería).
+- Esas tareas le salen a esa persona en **Mis pendientes**: las de hoy, las atrasadas y las que no tienen fecha.
+
+## Nuevo en v2.35.1: recibos y accesos más fáciles
+
+- **Ver recibos sin descargar**: el botón 🧾 abre la foto o el PDF en un visor dentro de la app (toque para acercar; "Abrir aparte" si el teléfono no muestra el PDF). Antes, algunos recibos salían en blanco.
+- **Tickets de subs que la app no pudo leer**: el sub toca **"Que lo termine la oficina"** (si cierra sin guardar, se manda solo). Les llega aviso y salen en **Tickets por terminar** con la foto, quién lo mandó y por qué.
+- El sub **escoge primero la obra** (botones grandes) antes de tomar la foto, para que el ticket quede donde debe.
+- Si la **lectura automática está apagada** (falta `ANTHROPIC_API_KEY` o `XAI_API_KEY` en Render → Environment), la app lo avisa en Tickets por terminar.
+- **Mandar acceso**: el mensaje trae un **enlace que entra solo** (usuario y contraseña temporal incluidos, después del `#` para que no quede en el servidor); al abrirlo, la app pide poner su propia contraseña. Botones para **copiar** usuario, contraseña y enlace, y **Compartir**.
+
 ## Nuevo en v2.35: selecciones del cliente (lo que falta escoger)
 
 - En la obra → **Materiales** → **Selecciones del cliente**. **"Armar las de esta obra"** pone lo que normalmente se escoge según las tareas (teja, ceiling, stain, piedra, cubierta, equipo, luces…). También se agregan a mano.
@@ -301,7 +350,7 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 
 ## Nuevo en v2.9: videos tutoriales dentro de la app
 
-- **Ayuda → Videos** (arriba de las preguntas): 4 tutoriales hechos con la app de verdad, sin sonido (los pasos van escritos en pantalla):
+- **Ayuda → Videos** (arriba de las preguntas): 5 tutoriales hechos con la app de verdad, sin sonido (los pasos van escritos en pantalla):
   - Cómo instalar y entrar (Android, iPhone y computadora), 2 min, para todos.
   - Para dueños y administradores, 5 min.
   - Para project managers, 2 min.

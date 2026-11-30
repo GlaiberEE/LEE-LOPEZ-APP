@@ -53,6 +53,7 @@ const HELP = [
       '"🧹 Quitar tareas que no se usan" quita las que la app ponía sola. Lo que ya tiene fotos, avisos, avance o un cobro ligado nunca se borra.',
       'Cada tarea tiene su trade (carpintería, techo, eléctrico…). En Equipo marque los trades de cada crew: puede ser más de uno. Al poner una plantilla o agregar el crew a la obra, la app le asigna sola las tareas de sus trades.',
       '"👷 Asignar por trade": escoja quién hace cada trade de la obra; un mismo crew puede quedarse con varios de un jalón. Las tareas hechas no cambian.',
+      'En cada tarea, "Quién la hace" también ofrece a los dueños y al PM de la obra (planos, permisos…). Esas tareas les salen en Mis pendientes.',
       'Pestaña Planos: suba los planos (PDF o fotos) y el scope sin precios; los subs de la obra los ven en su app. Al crear la obra, la app pide los planos y el estimado.',
       'Estimado: súbalo con su número y monto. Cuando el cliente lo aprueba, toque "Aprobado → invoice": queda el invoice con el mismo monto y, si la obra no tenía contrato, ese es el contrato.',
       'Cuando pasa una inspección (aprobada en Permisos o marcada hecha en Tareas), la app avisa a los subs y al cliente lo que sigue, y al sub que le toca: "Ya puede seguir".',
@@ -68,6 +69,7 @@ const HELP = [
       '"🧹 Remove unused tasks" removes the ones the app used to add. Anything with photos, notices, progress or a linked payment stage is never deleted.',
       'Each task has its trade (framing, roofing, electrical…). In Team, check each crew\'s trades: it can be more than one. When you apply a template or add the crew to the job, the app assigns them the tasks of their trades.',
       '"👷 Assign by trade": pick who does each trade on the job; one crew can take several at once. Done tasks don\'t change.',
+      'In each task, "Who does it" also offers the owners and the job\'s PM (plans, permits…). Those tasks show up in their My to-dos.',
       'Plans tab: upload the plans (PDF or photos) and the scope with no prices; the job\'s subs see them in their app. When creating the job, the app asks for plans and the estimate.',
       'Estimate: upload it with its number and amount. When the client approves it, tap "Approved → invoice": the invoice is created with the same amount and, if the job had no contract, that is the contract.',
       'When an inspection passes (approved in Permits or marked done in Tasks), the app tells subs and the client what is next, and the sub whose turn it is: "You can go ahead".',
@@ -196,13 +198,17 @@ const HELP = [
       'Debajo de un mensaje traducido dice "🌐 Traducido del inglés · Ver original". Tóquelo para ver lo que la persona escribió de verdad.',
       'Se traduce lo que escribe la gente en casos, avisos de atraso, notas del día, novedades y reportes al cliente, change orders que ve el cliente y textos.',
       'Dueño o PM: en Textos, la casilla "Si la persona habla otro idioma, mandárselo traducido" manda el texto en el idioma de quien lo recibe y guarda lo que usted escribió.',
-      'Dueño o PM: el idioma de cada persona es el que eligió en ES | EN (o en Equipo y accesos). La traducción usa la misma clave que la lectura de tickets.']],
+      'Dueño o PM: el idioma de cada persona es el que eligió en ES | EN (o en Equipo y accesos). La traducción usa la misma clave que la lectura de tickets.',
+      'No se traducen los nombres de partidas, materiales, gastos ni tareas que ustedes escriben. La primera vez puede salir el original mientras se traduce.',
+      'Dueño: si no traduce o no lee tickets, toque "🧪 Probar la AI" en Ajustes de la empresa. Le dice el error exacto (clave mala, sin crédito…) y qué hacer.']],
     en: ['Automatic translation (Spanish ↔ English)', [
       'Write in your language. If the other person uses the app in the other language, they read it translated automatically.',
       'Under a translated message it says "🌐 Translated from Spanish · See original". Tap it to see what the person actually wrote.',
       'It translates what people write in cases, delay notices, daily notes, client updates and reports, change orders the client sees, and texts.',
       'Owner or PM: in Texts, the "If the person speaks another language, send it translated" box sends the text in the recipient\'s language and keeps what you wrote.',
-      'Owner or PM: each person\'s language is the one they chose with ES | EN (or in Team and access). Translation uses the same key as receipt reading.']] },
+      'Owner or PM: each person\'s language is the one they chose with ES | EN (or in Team and access). Translation uses the same key as receipt reading.',
+      'Names of line items, materials, expenses and tasks you type are not translated. The first time you may see the original while it translates.',
+      'Owner: if it does not translate or read receipts, tap "🧪 Test the AI" in Company settings. It shows the exact error (bad key, no credit…) and what to do.']] },
   { id: 'cases', roles: ['owner', 'pm', 'worker', 'client'], icon: '⚠️', screens: ['#/casos', '#/obra', '#/'],
     es: ['Casos: problemas y preguntas con fotos', [
       'Sub: en su obra toque "⚠️ Hay un problema", explique y mande fotos. Solo lo ve la empresa.',
@@ -647,7 +653,7 @@ const HELP = [
       'Su pantalla tiene botones grandes con iconos: Foto del ticket, Foto del trabajo, Hay un problema, Mis pagos, Mi semana y Mandar invoice.',
       'Mis obras ahora: solo donde está trabajando. Las que vienen y las terminadas están guardadas abajo.',
       'En la obra: Cómo llegar, los mismos botones grandes y Mis tareas con ▶ Empezar y ✓ Terminé.',
-      'Foto del ticket: la app lo lee; revise el monto y la obra y toque Guardar. Lo que usted registra lo revisa la oficina.',
+      'Foto del ticket: primero escoja la obra; la app lo lee; revise el monto y toque Guardar. Si la app no lo pudo leer y no sabe el total, toque "Que lo termine la oficina". Lo que usted registra lo revisa la oficina.',
       'Toque "Confirmo que voy" en cada tarea nueva. Si le cambian la fecha, le llega un aviso: responda si puede.',
       'Marque las tareas como hechas y suba fotos del avance.',
       'En cada obra: 📐 Planos y scope del trabajo (qué se va a hacer). Toque Ver para abrir los planos.',
@@ -659,7 +665,7 @@ const HELP = [
       'Your screen has big buttons with icons: Ticket photo, Photo of the work, There is a problem, My payments, My week and Send invoice.',
       'My jobs now: only where you are working. Upcoming and finished jobs are tucked away below.',
       'On the job: Directions, the same big buttons, and My tasks with ▶ Start and ✓ Done.',
-      'Ticket photo: the app reads it; check the amount and the job and tap Save. What you record is reviewed by the office.',
+      'Ticket photo: first pick the job; the app reads it; check the amount and tap Save. If the app could not read it and you do not know the total, tap "Let the office finish it". What you record is reviewed by the office.',
       'Tap "I confirm I\'ll be there" on each new task. If the date changes you get a notice: reply if you can.',
       'Mark tasks done and upload progress photos.',
       'On each job: 📐 Plans and scope of work (what will be done). Tap View to open the plans.',
@@ -708,34 +714,72 @@ const hx = (es, en) => (LANG === 'en' ? en : es);
 
 // ===== Videos de ayuda: cada persona los ve en su idioma (español o inglés) =====
 const VIDEOS = [
-  { id: 'instalar', min: '2 min', es: 'Cómo instalar y entrar', en: 'How to install and sign in', roles: ['owner', 'pm', 'sales', 'worker', 'client'] },
-  { id: 'duenos', min: '5 min', es: 'Para dueños y administradores', en: 'For owners and admins', roles: ['owner'] },
-  { id: 'pm', min: '2 min', es: 'Para project managers', en: 'For project managers', roles: ['owner', 'pm'] },
-  { id: 'subs', min: '2 min', es: 'Para subs y trabajadores', en: 'For subs and workers', roles: ['owner', 'worker'] },
+  { id: 'instalar', min: '3 min', es: 'Cómo instalar y entrar', en: 'How to install and sign in', roles: ['owner', 'admin', 'accountant', 'pm', 'sales', 'worker', 'client'] },
+  { id: 'duenos', min: '14 min', es: 'Para dueños y administradores', en: 'For owners and admins', roles: ['owner', 'admin', 'accountant'] },
+  { id: 'pm', min: '3 min', es: 'Para project managers', en: 'For project managers', roles: ['owner', 'admin', 'accountant', 'pm'] },
+  { id: 'subs', min: '4 min', es: 'Para subs y trabajadores', en: 'For subs and workers', roles: ['owner', 'admin', 'accountant', 'worker'] },
+  { id: 'clientes', min: '3 min', es: 'Para clientes', en: 'For clients', roles: ['owner', 'admin', 'accountant', 'sales', 'client'] },
 ];
 const vlang = () => (LANG === 'en' ? 'en' : 'es');
 const vsrc = (id, lg, ext) => `/tutoriales/${lg}/${id}.${ext}`;
-function videoDialog(v, lg = vlang()) {
+// El video principal de cada papel (sale primero y grande en Ayuda).
+const MAIN_VIDEO = { owner: 'duenos', admin: 'duenos', accountant: 'duenos', pm: 'pm', worker: 'subs', client: 'clientes', sales: 'clientes' };
+const vfor = role => VIDEOS.filter(v => v.roles.includes(role));
+// Reproductor sencillo: botón grande, escenas para saltar, velocidad y el texto de lo que se dice.
+// La voz (persona) y la música vienen dentro del video. No arranca solo: se carga al tocar ▶.
+function videoDialog(v, lg = vlang(), startAt = 0) {
   const d = document.createElement('dialog'); d.className = 'vdlg';
-  const share = ME && ME.role === 'owner', other = lg === 'en' ? 'es' : 'en';
+  const share = ME && ME.role === 'owner' && v.id === 'instalar', other = lg === 'en' ? 'es' : 'en';
   const url = location.origin + vsrc(v.id, lg, 'mp4');
-  d.innerHTML = `<div class="row between"><b>🎬 ${esc(v[lg])}</b><button class="sm link" data-x aria-label="${hx('Cerrar', 'Close')}">✕</button></div>
-    <video controls autoplay playsinline preload="metadata" poster="${vsrc(v.id, lg, 'jpg')}" src="${vsrc(v.id, lg, 'mp4')}"></video>
-    <p class="small muted">${hx('Sin sonido: lea los pasos en pantalla. Puede pausar y regresar. En el teléfono, voltéelo o toque pantalla completa para leer mejor.', 'No sound: read the steps on screen. You can pause and go back. On a phone, turn it sideways or tap full screen to read better.')}</p>
-    <p class="row wrap"><button class="btn sm" data-other>${other === 'en' ? hx('Ver en inglés', 'Watch in English') : hx('Ver en español', 'Watch in Spanish')}</button>
-    ${share ? `<a class="btn sm" href="https://wa.me/?text=${encodeURIComponent((lg === 'en' ? 'How to use the app: ' : 'Video de cómo usar la app: ') + url)}" target="_blank" rel="noopener">${hx('Mandar por WhatsApp', 'Send by WhatsApp')}</a>
-      <button class="btn sm" data-copy>${hx('Copiar enlace del video', 'Copy video link')}</button>` : ''}</p>`;
+  const L = (es, en) => (lg === 'en' ? en : es);
+  d.innerHTML = `<div class="row between"><b>🎬 ${esc(v[lg])}</b><button class="sm link" data-x aria-label="${L('Cerrar', 'Close')}">✕</button></div>
+    <div class="vbox"><video playsinline preload="none" poster="${vsrc(v.id, lg, 'jpg')}" src="${vsrc(v.id, lg, 'mp4')}"></video>
+      <button type="button" class="vbig" data-pp aria-label="${L('Reproducir', 'Play')}">▶</button></div>
+    <div class="vcap" aria-live="polite"><span class="small muted">${L('Toque ▶ para empezar.', 'Tap ▶ to start.')}</span></div>
+    <div class="vbar">
+      <button type="button" class="primary vpp" data-pp2>▶ ${L('Reproducir', 'Play')}</button>
+      <span class="vspd" role="group" aria-label="${L('Velocidad', 'Speed')}">${[0.75, 1, 1.25].map(r => `<button type="button" class="sm ${r === 1 ? 'on' : ''}" data-rate="${r}">${r}x</button>`).join('')}</span>
+      <span class="vlang"><button type="button" class="sm ${lg === 'es' ? 'on' : ''}" data-lg="es">ES</button><button type="button" class="sm ${lg === 'en' ? 'on' : ''}" data-lg="en">EN</button></span>
+    </div>
+    <details class="vscenes"><summary>📋 ${L('Escenas: saltar a una parte', 'Scenes: jump to a part')}</summary><ol data-list><li class="small muted">${L('Cargando…', 'Loading…')}</li></ol></details>
+    ${share ? `<p class="row wrap"><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(L('Video de cómo usar la app: ', 'How to use the app: ') + url)}" target="_blank" rel="noopener">${L('Mandar por WhatsApp', 'Send by WhatsApp')}</a>
+      <button class="btn sm" data-copy>${L('Copiar enlace del video', 'Copy video link')}</button></p>` : ''}`;
   document.body.appendChild(d); d.showModal();
-  const close = () => { const vid = $('video', d); if (vid) vid.pause(); d.close(); d.remove(); };
+  const vid = $('video', d), cap = $('.vcap', d), big = $('[data-pp]', d), pp2 = $('[data-pp2]', d), list = $('[data-list]', d);
+  let cues = [], cur = -1, rate = 1;
+  const title = s => { const i = s.indexOf('. '); return (i > 0 && i < 70 ? s.slice(0, i) : s.slice(0, 60) + (s.length > 60 ? '…' : '')); };
+  const paintList = () => { list.innerHTML = cues.map((c, i) => `<li><button type="button" class="link${i === cur ? ' on' : ''}" data-go="${i}"><span class="small muted">${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}</span> ${esc(title(c.s))}</button></li>`).join(''); };
+  fetch(vsrc(v.id, lg, 'voz.json')).then(r => r.ok ? r.json() : []).then(c => { cues = Array.isArray(c) ? c : []; paintList(); }).catch(() => { list.innerHTML = ''; });
+  const show = () => {
+    const t = vid.currentTime; let i = -1;
+    for (let k = 0; k < cues.length; k++) if (cues[k].t <= t + 0.05) i = k;
+    if (i === cur) return; cur = i;
+    cap.textContent = i >= 0 ? cues[i].s : '';
+    for (const b of $$('[data-go]', list)) b.classList.toggle('on', Number(b.dataset.go) === i);
+  };
+  const paintPP = () => { const playing = !vid.paused && !vid.ended; big.style.display = playing ? 'none' : ''; pp2.textContent = playing ? '⏸ ' + L('Pausa', 'Pause') : '▶ ' + L('Reproducir', 'Play'); };
+  const toggle = () => { if (vid.paused || vid.ended) { vid.playbackRate = rate; vid.play().catch(() => {}); } else vid.pause(); };
+  big.onclick = toggle; pp2.onclick = toggle; vid.onclick = toggle;
+  vid.addEventListener('play', paintPP); vid.addEventListener('pause', paintPP); vid.addEventListener('ended', paintPP);
+  vid.addEventListener('timeupdate', show); vid.addEventListener('seeked', show);
+  vid.addEventListener('loadedmetadata', () => { vid.playbackRate = rate; if (startAt) { vid.currentTime = startAt; startAt = 0; } });
+  for (const b of $$('[data-rate]', d)) b.onclick = () => { rate = Number(b.dataset.rate); vid.playbackRate = rate; for (const x of $$('[data-rate]', d)) x.classList.toggle('on', x === b); };
+  list.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; const c = cues[Number(b.dataset.go)]; if (!c) return;
+    if (vid.readyState < 1) { startAt = c.t; vid.playbackRate = rate; vid.play().catch(() => {}); } else { vid.currentTime = c.t; if (vid.paused) { vid.playbackRate = rate; vid.play().catch(() => {}); } } });
+  const close = () => { vid.pause(); d.close(); d.remove(); };
   $('[data-x]', d).onclick = close; d.addEventListener('cancel', e => { e.preventDefault(); close(); });
-  $('[data-other]', d).onclick = () => { close(); videoDialog(v, other); };
-  const c = $('[data-copy]', d); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(url); toast(hx('Enlace copiado', 'Link copied')); } catch { /* */ } };
+  for (const b of $$('[data-lg]', d)) b.onclick = () => { if (b.dataset.lg === lg) return; close(); videoDialog(v, b.dataset.lg); };
+  const cp = $('[data-copy]', d); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(url); toast(L('Enlace copiado', 'Link copied')); } catch { /* */ } };
 }
 function videosCard(role) {
-  const list = VIDEOS.filter(v => v.roles.includes(role)), lg = vlang();
-  return `<div class="card"><h2 style="margin-top:0">🎬 ${hx('Videos', 'Videos')}</h2><p class="small muted">${hx('Tutoriales paso a paso con la app de verdad.', 'Step-by-step tutorials with the real app.')}</p>
-    <div class="vgrid">${list.map(v => `<button type="button" class="vtile" data-video="${v.id}"><img src="${vsrc(v.id, lg, 'jpg')}" alt="" loading="lazy"><span class="vplay">▶</span>
-      <b>${esc(v[lg])}</b><span class="small muted">${v.min}</span></button>`).join('')}</div></div>`;
+  const lg = vlang(), list = vfor(role), main = list.find(v => v.id === MAIN_VIDEO[role]) || list[0];
+  if (!main) return '';
+  const rest = list.filter(v => v !== main);
+  return `<div class="card" id="videos"><h2 style="margin-top:0">🎬 ${hx('Videos de ayuda', 'Help videos')}</h2><p class="small muted">${hx('Con voz y la app de verdad. Toque ▶.', 'With voice and the real app. Tap ▶.')}</p>
+    <button type="button" class="vtile vmain" data-video="${main.id}"><img src="${vsrc(main.id, lg, 'jpg')}" alt="" loading="lazy"><span class="vplay">▶</span>
+      <b>${esc(main[lg])}</b><span class="small muted">${main.min}</span></button>
+    ${rest.length ? `<div class="vgrid" style="margin-top:.8rem">${rest.map(v => `<button type="button" class="vtile" data-video="${v.id}"><img src="${vsrc(v.id, lg, 'jpg')}" alt="" loading="lazy"><span class="vplay">▶</span>
+      <b>${esc(v[lg])}</b><span class="small muted">${v.min}</span></button>`).join('')}</div>` : ''}</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-video]'); if (!b) return; e.preventDefault(); const v = VIDEOS.find(x => x.id === b.dataset.video); if (v) videoDialog(v); });
 

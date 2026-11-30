@@ -223,14 +223,17 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
       if (p === '/' || !path.extname(p)) p = '/index.html';
       const file = path.normalize(path.join(PUBLIC, p));
       if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(404, 'No encontrado');
+      // Videos de Ayuda: cada papel solo recibe los suyos (ver lib/videos.js).
+      const vgate = require('./lib/videos').check(p, user);
+      if (!vgate.ok) return send(vgate.status, vgate.status === 401 ? 'Entre a la app para ver este video' : 'No encontrado', { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       // La página de cotización se puede poner dentro del sitio web de la empresa (iframe).
       const embed = path.basename(file) === 'cotizar.html' ? { 'X-Frame-Options': '', 'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace("frame-ancestors 'none'", 'frame-ancestors *') } : {};
-      const hdr = { ...SECURITY_HEADERS, ...embed, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+      const hdr = { ...SECURITY_HEADERS, ...embed, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': vgate.gated ? 'private, no-cache' : 'no-cache' };
       if (!hdr['X-Frame-Options']) delete hdr['X-Frame-Options'];
       // Videos de ayuda: se mandan por pedazos (el iPhone no los reproduce si no) y sin cargarlos enteros en memoria.
       if (path.extname(file) === '.mp4') {
         const size = fs.statSync(file).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-        hdr['Accept-Ranges'] = 'bytes'; hdr['Cache-Control'] = 'public, max-age=86400';
+        hdr['Accept-Ranges'] = 'bytes'; hdr['Cache-Control'] = vgate.gated ? 'private, max-age=86400' : 'public, max-age=86400';
         if (!m) { res.writeHead(200, { ...hdr, 'Content-Length': size }); return fs.createReadStream(file).pipe(res); }
         let a = m[1] === '' ? Math.max(0, size - Number(m[2] || 0)) : Number(m[1]), z = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), size - 1) : size - 1;
         if (a > z || a >= size) { res.writeHead(416, { ...hdr, 'Content-Range': `bytes */${size}` }); return res.end(); }
