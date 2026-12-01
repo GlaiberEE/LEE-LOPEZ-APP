@@ -1,6 +1,6 @@
 {
   "name": "elevated-exteriors-app",
-  "version": "2.37.0",
+  "version": "2.38.0",
   "description": "App interna de Elevated Exteriors: obras, tareas, gastos, subcontratistas, change orders y pagos",
   "private": true,
   "license": "UNLICENSED",

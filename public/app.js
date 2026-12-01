@@ -238,7 +238,8 @@ function formDialog({ title, fields, submit = t('Guardar'), onSubmit, danger, in
       if (f.type === 'docs') return `<input id="${id}" name="${f.name}" type="file" accept="image/*,application/pdf" multiple>`;
       if (f.type === 'check') return `<label class="check"><input id="${id}" name="${f.name}" type="checkbox" ${f.value ? 'checked' : ''}> ${esc(f.label)}</label>`;
       // Varias opciones (por ejemplo, los trades de un crew): chips que se prenden y apagan.
-      if (f.type === 'checks') return `<div class="checks" id="${id}" data-checks="${f.name}">${f.options.map(([v, l]) => `<label class="chk"><input type="checkbox" value="${esc(v)}" ${(f.value || []).includes(v) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+      if (f.type === 'checks') return `<div class="checks" id="${id}" data-checks="${f.name}">${f.options.map(([v, l]) => `<label class="chk"><input type="checkbox" value="${esc(v)}" ${(f.value || []).includes(v) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`
+        + (f.addList && ME && ME.role === 'owner' ? `<div class="row addopt"><input data-newopt="${f.name}" maxlength="60" placeholder="${t('¿No está? Escriba otro')}"><button type="button" class="sm" data-addopt="${f.name}" data-list="${esc(f.addList)}">+ ${t('Agregar')}</button></div>` : '');
       if (f.type === 'money') return `<input id="${id}" name="${f.name}" inputmode="decimal" placeholder="0.00" value="${esc(f.value ?? '')}" ${req} autocomplete="off">`;
       if (f.type === 'datetime') return `<input id="${id}" name="${f.name}" type="datetime-local" value="${esc(f.value ?? '')}" ${req}>`;
       return `<input id="${id}" name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${req} ${f.type === 'password' ? 'autocomplete="new-password"' : ''}>`;
@@ -297,10 +298,11 @@ function viewFile(url, mime, title) {
   const pdf = /pdf/.test(mime || '') || /\.pdf($|\?)/i.test(url);
   const d = document.createElement('dialog'); d.className = 'fileview';
   d.innerHTML = `<div class="fv-bar"><b>${esc(title || t('Recibo'))}</b><span class="row"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">↗ ${t('Abrir aparte')}</a><button type="button" class="sm" data-x>✕ ${t('Cerrar')}</button></span></div>
+    <button type="button" class="fv-close" data-x2>✕ ${t('Cerrar')}</button>
     <div class="fv-body">${pdf ? `<iframe src="${esc(url)}#view=FitH" title="${esc(title || t('Recibo'))}"></iframe><p class="small muted fv-hint">${t('Si el PDF no se ve en su teléfono, toque “Abrir aparte”.')}</p>`
       : `<img src="${esc(url)}" alt="${esc(title || t('Recibo'))}"><p class="small muted fv-hint">${t('Toque la foto para acercarla.')}</p>`}</div>`;
   const close = () => { d.close(); d.remove(); };
-  $('[data-x]', d).onclick = close; d.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  $('[data-x]', d).onclick = close; $('[data-x2]', d).onclick = close; d.addEventListener('cancel', e => { e.preventDefault(); close(); });
   d.addEventListener('click', e => { if (e.target === d) close(); });
   const img = $('img', d);
   if (img) {
@@ -335,13 +337,114 @@ document.addEventListener('click', e => {
   e.preventDefault(); viewFile(a.getAttribute('href'), a.dataset.mime || '', a.dataset.title || '');
 });
 // Botón del recibo de un gasto: la foto suelta (receipt_id) o el ticket escaneado (ticket_receipt_id).
-const receiptBtn = e => e.receipt_id ? `<a class="btn sm" data-viewer data-mime="${esc(e.receipt_file_mime || '')}" href="/files/${e.receipt_id}" title="${t('Ver recibo')}">🧾</a>`
-  : e.ticket_receipt_id && e.ticket_receipt_mime ? `<a class="btn sm" data-viewer data-mime="${esc(e.ticket_receipt_mime)}" href="/api/receipts/${e.ticket_receipt_id}/file" title="${t('Ver recibo')}">🧾</a>` : '';
+const receiptBtn = e => (e.receipt_id ? `<a class="btn sm" data-viewer data-mime="${esc(e.receipt_file_mime || '')}" href="/files/${e.receipt_id}" title="${t('Ver recibo')}">🧾</a>`
+  : e.ticket_receipt_id && e.ticket_receipt_mime ? `<a class="btn sm" data-viewer data-mime="${esc(e.ticket_receipt_mime)}" href="/api/receipts/${e.ticket_receipt_id}/file" title="${t('Ver recibo')}">🧾</a>` : '')
+  + (e.items_n > 0 ? `<button type="button" class="btn sm" data-items="${e.id}" title="${t('Ver artículos del ticket')}">📋 ${e.items_n}</button>` : '');
+// v2.38: desglose del ticket (cada artículo con cantidad y precio, como lo leyó la AI).
+function itemsTable(lines, totals = {}) {
+  if (!lines || !lines.length) return '';
+  const m = c => (c === null || c === undefined ? '—' : fmt(c));
+  const sum = lines.reduce((a, l) => a + (l.amount_cents || 0), 0);
+  return `<div class="scroll"><table class="doc-lines items-t"><thead><tr><th>${t('Artículo')}</th><th class="num">${t('Cant.')}</th><th class="num">${t('Precio')}</th><th class="num">${t('Importe')}</th></tr></thead><tbody>
+    ${lines.map(l => `<tr><td>${esc(l.desc)}${l.sku ? `<div class="small muted">${esc(l.sku)}</div>` : ''}</td><td class="num">${esc(String(l.qty))}</td><td class="num">${m(l.unit_cents)}</td><td class="num">${m(l.amount_cents)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">${t('Suma de artículos')}</td><td class="num">${fmt(sum)}</td></tr>
+    ${totals.tax_cents ? `<tr><td colspan="3">${t('Impuesto')}</td><td class="num">${fmt(totals.tax_cents)}</td></tr>` : ''}
+    ${totals.total_cents ? `<tr><td colspan="3"><b>${t('Total del ticket')}</b></td><td class="num"><b>${fmt(totals.total_cents)}</b></td></tr>` : ''}</tfoot></table></div>
+    <p class="small muted">${t('Lo leyó la AI del ticket: revise contra la foto si algo no cuadra.')}</p>`;
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-items]'); if (!b) return;
+  ev.preventDefault();
+  try {
+    const r = await api('GET', `/api/expenses/${b.dataset.items}/items`);
+    const d = document.createElement('dialog');
+    d.innerHTML = `<h2>📋 ${t('Artículos del ticket')}</h2><p class="small muted">${esc(r.vendor || '')}${r.ticket ? ' · #' + esc(r.ticket) : ''} · ${fdate(r.date)}</p>
+      ${itemsTable(r.lines, { tax_cents: r.ticket_tax_cents, total_cents: r.ticket_total_cents }) || `<p>${t('Este gasto no tiene artículos leídos.')}</p>`}
+      ${r.lines.length && r.ticket_total_cents !== r.amount_cents ? `<p class="small">${t('Este gasto es {m} del ticket (el ticket se dividió).', { m: fmt(r.amount_cents) })}</p>` : ''}
+      <div class="foot"><button class="primary" data-x>${t('Listo')}</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    const close = () => { d.close(); d.remove(); };
+    $('[data-x]', d).onclick = close; d.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  } catch (e) { toast(e.message, true); }
+});
 function viewPhoto(id) {
   const d = document.createElement('dialog'); d.className = 'viewer';
-  d.innerHTML = `<img src="/files/${esc(id)}" alt="">`;
+  d.innerHTML = `<img src="/files/${esc(id)}" alt=""><button type="button" class="fv-close">✕ ${t('Cerrar')}</button>`;
   d.onclick = () => { d.close(); d.remove(); };
   document.body.appendChild(d); d.showModal();
+}
+
+// ================= respaldos (v2.38) =================
+// Respaldo completo (base + fotos), copia de cada noche en Google Drive y restaurar con la firma de los dos dueños.
+async function backupCard(app) {
+  const st = await api('GET', '/api/backups/status').catch(() => null);
+  const c = document.createElement('div'); c.className = 'card'; c.id = 'respaldos';
+  const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+  const when = s => s ? new Date(s).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const last = st && st.last, ok = st && st.last_ok;
+  c.innerHTML = `<h2>🛟 ${t('Respaldos')}</h2>
+    <p class="small muted">${t('Cada día la app guarda una copia en el disco de Render (últimos 14 días) y Render guarda una foto del disco cada día (7 días). Para estar seguros, también hay que tener una copia FUERA de Render.')}</p>
+    <h3>☁️ ${t('Copia de cada noche en Google Drive')}</h3>
+    ${!st ? '' : st.drive ? `<p>${ok ? `<span class="badge b-hecho">✓ ${t('Última copia')}: ${esc(when(ok.at))} · ${mb(ok.size)}</span>` : `<span class="badge b-pendiente">${t('Todavía no se ha mandado ninguna')}</span>`}
+        ${last && !last.ok ? `<br><span class="small neg">⚠️ ${t('Último intento falló')} (${esc(when(last.at))}): ${esc(last.error || '')}</span>` : ''}</p>
+      <p class="small muted">${t('Se manda sola a las 2 a.m. con la base y todas las fotos. En Drive se quedan las últimas 30.')}</p>
+      <button type="button" class="sm" data-bk-now>☁️ ${t('Mandar una copia ahora')}</button>`
+    : `<p><span class="badge b-pendiente">${t('No configurado')}</span></p>
+      <details><summary class="small">${t('Cómo configurarlo (una sola vez)')}</summary><ol class="small">
+        <li>${t('En Google Drive (con su cuenta de Google Workspace) cree una Unidad compartida, por ejemplo "Respaldos app".')}</li>
+        <li>${st.robot ? t('Agregue como miembro a este correo, con permiso "Administrador de contenido": {x}', { x: esc(st.robot) }) : t('Necesita la llave del robot de Google (la misma que se usa para importar desde Drive): GOOGLE_SERVICE_ACCOUNT_JSON en Render.')}</li>
+        <li>${t('Abra la unidad compartida, copie la dirección de la página y péguela en Render → Environment como GOOGLE_BACKUP_FOLDER_ID. Guarde y espere a que diga Live.')}</li>
+      </ol></details>`}
+    <h3>⬇️ ${t('Descargar ahora')}</h3>
+    <div class="row wrap"><a class="btn primary" href="/api/backup/full">📦 ${t('Respaldo completo (base + fotos)')}</a><a class="btn" href="/api/backup">${t('Solo la base de datos')}</a></div>
+    <details class="restore"><summary><b>♻️ ${t('Restaurar un respaldo')}</b></summary>
+      <p class="small">${t('Toda la información regresa a como estaba ese día: lo que se hizo después se pierde. Antes de restaurar, la app guarda una copia de cómo está ahora. Si hay otro dueño, él lo tiene que autorizar. La app se reinicia sola.')}</p>
+      <h4>${t('Copias en el disco')}</h4>
+      ${st && st.local.length ? `<ul class="plain bk-list">${st.local.map(x => `<li class="row between wrap"><span>${esc(x.name.startsWith('antes-de-restaurar') ? t('Cómo estaba antes de restaurar') : x.name.startsWith('subido') ? t('Archivo que subió') : t('Copia diaria'))} · ${esc(when(x.at))} · <span class="muted">${mb(x.size)}</span></span><button type="button" class="sm" data-rs-local="${esc(x.name)}">${t('Restaurar')}</button></li>`).join('')}</ul>` : `<p class="small muted">${t('Todavía no hay copias.')}</p>`}
+      ${st && st.drive ? `<h4>${t('Copias en Google Drive')}</h4><div data-drive-list><button type="button" class="sm" data-drive-load>${t('Ver las copias de Drive')}</button></div>` : ''}
+      <h4>${t('Subir un archivo .db')}</h4>
+      <p class="small muted">${t('El que descargó con "Solo la base de datos". Las fotos no vienen en ese archivo.')}</p>
+      <input type="file" accept=".db,application/octet-stream" data-rs-file>
+    </details>`;
+  app.appendChild(c);
+  const ask = async (label, body) => {
+    let r = null;
+    const okd = await formDialog({ title: t('Restaurar respaldo'), intro: `<p><b>${esc(label)}</b></p><p class="small">${t('Toda la información regresa a como estaba en esa copia. Lo que se hizo después se pierde (queda guardado aparte por si se arrepienten).')}</p>`,
+      fields: [{ name: 'reason', label: t('¿Por qué se restaura?'), required: true }], submit: t('Restaurar'), onSubmit: async v => { r = await api('POST', '/api/restore', { ...body, reason: v.reason }); } });
+    if (!okd || !r) return;
+    if (r.pending) { toast(t('Enviado al otro dueño para que lo autorice. No se aplica hasta que lo apruebe.')); return; }
+    restartWait();
+  };
+  const now = $('[data-bk-now]', c);
+  if (now) now.onclick = async () => { now.disabled = true; now.textContent = '⏳ ' + t('Mandando… puede tardar unos minutos'); try { await api('POST', '/api/backups/offsite'); toast(t('Copia guardada en Google Drive')); route(); } catch (e) { toast(e.message, true); now.disabled = false; now.textContent = '☁️ ' + t('Mandar una copia ahora'); } };
+  $$('[data-rs-local]', c).forEach(b => { b.onclick = () => ask(b.closest('li').querySelector('span').textContent, { source: 'local', name: b.dataset.rsLocal }); });
+  const dl = $('[data-drive-load]', c);
+  if (dl) dl.onclick = async () => {
+    dl.disabled = true;
+    try {
+      const list = await api('GET', '/api/backups/drive'); const box = $('[data-drive-list]', c);
+      box.innerHTML = list.length ? `<ul class="plain bk-list">${list.map(x => `<li class="row between wrap"><span>${esc(when(x.at))} · <span class="muted">${mb(x.size)}</span></span><button type="button" class="sm" data-rs-drive="${esc(x.id)}">${t('Restaurar')}</button></li>`).join('')}</ul>` : `<p class="small muted">${t('Todavía no hay copias en Drive.')}</p>`;
+      $$('[data-rs-drive]', box).forEach(b => { b.onclick = () => ask(t('Copia de Google Drive') + ' · ' + b.closest('li').querySelector('span').textContent, { source: 'drive', id: b.dataset.rsDrive }); });
+    } catch (e) { toast(e.message, true); dl.disabled = false; }
+  };
+  const fi = $('[data-rs-file]', c);
+  fi.onchange = async () => {
+    const f = fi.files[0]; if (!f) return;
+    try {
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+      const up = await api('POST', '/api/backups/upload', { file: data });
+      await ask(t('Archivo que subió') + ': ' + f.name, { source: 'local', name: up.name });
+    } catch (e) { toast(e.message, true); } finally { fi.value = ''; }
+  };
+}
+// Después de restaurar: la app se reinicia; se espera y se recarga.
+function restartWait() {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<h2>♻️ ${t('Restaurando…')}</h2><p>${t('La app se está reiniciando con el respaldo. Esto tarda menos de un minuto. No cierre esta pantalla.')}</p>`;
+  document.body.appendChild(d); d.showModal();
+  let n = 0; const t0 = Date.now();
+  const poll = async () => { n++; try { const r = await fetch('/api/status', { cache: 'no-store' }); if (r.ok && Date.now() - t0 > 4000) { location.reload(); return; } } catch { /* reiniciando */ } if (n < 90) setTimeout(poll, 2000); };
+  setTimeout(poll, 3000);
 }
 
 // ================= navegación =================
@@ -374,7 +477,9 @@ const NAV = () => {
   };
 };
 // Abajo del menú, más chico: lo que se usa poco.
-const NAV2 = () => [...(ME.role !== 'client' && ME.role !== 'accountant' ? [['#/resumen', '☀️ ' + t('Resumen de hoy')]] : []), ...(['owner', 'pm'].includes(ME.role) ? [['#/inventario', t('Inventario')], ['#/documentos', t('Documentos')]] : []), ...(ME.role === 'owner' ? [['#/opiniones', t('Opiniones de clientes')], ['#/listas', t('Categorías y listas')], ['#/cierre', t('Cierre de mes')], ['#/historial', t('Historial')]] : []), ...(['owner', 'pm', 'sales'].includes(ME.role) ? [['#/inspecciones', t('Inspecciones de la ciudad')]] : []), ['#/cuenta', t('Mi cuenta')]];
+// v2.38: quién puede hacer invoices a nombre de un sub (el servidor lo vuelve a revisar).
+const SUBINV = () => !!ME && !ME.is_agent && ['owner', 'pm', 'sales', 'admin'].includes(ME.role);
+const NAV2 = () => [...(SUBINV() ? [['#/invoice-sub', '🧾 ' + t('Invoice a nombre de un sub')]] : []), ...(ME.role !== 'client' && ME.role !== 'accountant' ? [['#/resumen', '☀️ ' + t('Resumen de hoy')]] : []), ...(['owner', 'pm'].includes(ME.role) ? [['#/inventario', t('Inventario')], ['#/documentos', t('Documentos')]] : []), ...(ME.role === 'owner' ? [['#/opiniones', t('Opiniones de clientes')], ['#/listas', t('Categorías y listas')], ['#/cierre', t('Cierre de mes')], ['#/historial', t('Historial')]] : []), ...(['owner', 'pm', 'sales'].includes(ME.role) ? [['#/inspecciones', t('Inspecciones de la ciudad')]] : []), ['#/cuenta', t('Mi cuenta')]];
 // Pestañas de la barra de abajo en el teléfono (como una app).
 const TABS_MOBILE = () => {
   const sells = (ME.tools || []).includes('ventas');
@@ -398,7 +503,7 @@ function renderNav() {
     ${NAV()[ME.role].map(([h, l]) => `<a href="${h}">${esc(l)}${h === '#/' && ME.pending ? ` <span class="badge b-late">${ME.pending}</span>` : ''}</a>`).join('')}
     <div class="nav2">${NAV2().map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="#/ayuda" data-help class="helplink">❓ ${LANG === 'en' ? 'Help' : 'Ayuda'}</a></div>
     <div class="who">${langButton()}<div style="margin-top:.75rem">${esc(ME.name)}</div><button class="sm" id="logout">${t('Cerrar sesión')}</button><div class="appver" title="${t('Versión de la app')}">v${esc(window.APP_VERSION || '')}</div></div>`;
-  top.innerHTML = `${brandHtml('')}${companySwitcher(true)}<span style="flex:1"></span><a href="#/ayuda" data-help class="helpbtn" aria-label="${LANG === 'en' ? 'Help' : 'Ayuda'}">?</a>${langButton()}`;
+  top.innerHTML = `<button type="button" class="backbtn" data-back hidden aria-label="${t('Atrás')}">‹</button>${brandHtml('')}${companySwitcher(true)}<span style="flex:1"></span><a href="#/ayuda" data-help class="helpbtn" aria-label="${LANG === 'en' ? 'Help' : 'Ayuda'}">?</a>${langButton()}`;
   // Ayuda: abre los temas de la pantalla donde está.
   $$('[data-help]').forEach(a => { a.onclick = e => { e.preventDefault(); const h = (location.hash || '#/').replace(/^#\//, ''); if (!h.startsWith('ayuda')) location.hash = '#/ayuda/' + encodeURIComponent(h || 'inicio'); }; });
   $$('[data-cosw]').forEach(b => { b.onclick = companySheet; });
@@ -423,7 +528,32 @@ function markNav() {
     || (href === '#/ventas' && h.startsWith('#/ventas/'));
   $$('#nav a').forEach(a => a.classList.toggle('on', isOn(a.getAttribute('href'))));
   $$('#tabbar [data-tab]').forEach(a => a.classList.toggle('on', isOn(a.dataset.tab)));
+  // v2.38: en las pantallas que no son una pestaña de abajo, sale "‹" para regresar.
+  const bb = $('#topbar [data-back]');
+  if (bb && ME) bb.hidden = TABS_MOBILE()[ME.role].some(([x]) => x === h) || h === '#/' || h === '#';
 }
+// v2.38: agregar una opción nueva a una lista (p. ej. un trade) desde el mismo formulario; queda marcada.
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-addopt]'); if (!b) return;
+  e.preventDefault();
+  const name = b.dataset.addopt, root = b.closest('form') || document, inp = $(`[data-newopt="${name}"]`, root), es = inp.value.trim();
+  if (!es) { inp.focus(); return; }
+  b.disabled = true;
+  try {
+    const it = await api('POST', `/api/lists/${b.dataset.list}`, { es, en: es });
+    if (CAT && b.dataset.list === 'trade' && Array.isArray(CAT.trades)) CAT.trades.push(it);
+    $(`[data-checks="${name}"]`, root).insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" value="${esc(it.key)}" checked><span>${esc(LANG === 'en' ? it.en : it.es)}</span></label>`);
+    inp.value = ''; toast(t('Agregado a la lista'));
+  } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+});
+// Regresar: a la pantalla anterior de la app, o a Inicio si se abrió directo (un enlace o aviso).
+let NAV_DEPTH = 0;
+window.addEventListener('hashchange', () => { NAV_DEPTH++; });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-back]'); if (!b) return;
+  e.preventDefault();
+  if (NAV_DEPTH > 0 && history.length > 1) { NAV_DEPTH = Math.max(0, NAV_DEPTH - 2); history.back(); } else location.hash = '#/';
+});
 // Menú "Más" del dueño en el teléfono: hoja que sube desde abajo.
 function moreSheet() {
   const d = document.createElement('dialog'); d.className = 'sheet';
@@ -541,6 +671,7 @@ async function route() {
       return await viewSalesHome(app);
     }
     if (parts[0] === 'ayuda') return await viewHelp(app, decodeURIComponent(parts.slice(1).join('/')));
+    if (parts[0] === 'invoice-sub' && SUBINV()) return await viewSubInvoice(app, Number(parts[1]) || 0);
     if (ME.role === 'sales') { await viewSalesHome(app); return planTodayCard(app).catch(e => console.error(e)); }
     if (parts[0] === 'documentos' && ['owner', 'pm', 'admin', 'accountant'].includes(ME.role)) return await viewCompanyDocs(app);
     if (parts[0] === 'inventario' && ['owner', 'pm', 'admin', 'accountant'].includes(ME.role)) return await viewInventory(app);
@@ -1080,7 +1211,7 @@ function tabExpenses(box, d, { id, reload }) {
 
 async function tabSubs(box, d, { id, workers, reload }) {
   const wopts = [['', t('— sin acceso a la app —')], ...workers.map(w => [w.id, w.name])];
-  box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Subcontratistas y personal de esta obra')}</h2><button class="primary" id="as">${t('+ Agregar')}</button></div>
+  box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Subcontratistas y personal de esta obra')}</h2><span class="row wrap">${SUBINV() ? `<a class="btn" href="#/invoice-sub/${id}">🧾 ${t('Invoice a nombre de un sub')}</a>` : ''}<button class="primary" id="as">${t('+ Agregar')}</button></span></div>
     <p class="small muted">${t('Registre lo acordado con cada persona y cada pago (parcial o completo, con forma de pago y fecha). Los pagos a un invoice no suman otro gasto: el invoice ya es gasto.')}</p>
     ${d.subs.length ? `<div class="table-wrap"><table><thead><tr><th>${t('Nombre')}</th><th>${t('Qué hace')}</th><th class="num">${t('Acordado')}</th><th class="num">${t('Pagado')}</th><th class="num">${t('Le debemos')}</th><th></th></tr></thead><tbody>
       ${d.subs.map(s => `<tr data-id="${s.id}"><td><b>${esc(s.name)}</b>${s.user_name ? `<div class="small muted">${t('usuario: {x}', { x: esc(s.user_name) })}</div>` : ''}</td><td>${esc(s.trade)}${s.trades ? `<div class="tr-chips">${tradeChips(s.trades.split(','))}</div>` : ''}</td>
@@ -1094,7 +1225,7 @@ async function tabSubs(box, d, { id, workers, reload }) {
     { name: 'trade', label: t('Qué hace'), value: s.trade, hint: t('Techo, electricidad, concreto…') },
     { name: 'agreed_cents', label: t('Total acordado ($)'), type: 'money', value: centsToInput(s.agreed_cents) },
     { name: 'user_id', label: t('Usuario en la app (opcional)'), type: 'select', value: s.user_id ?? '', options: wopts, hint: t('Si tiene usuario, verá esta obra y sus tareas (sin dinero)') },
-    { name: 'trades', label: t('Trades que hace en esta obra'), type: 'checks', value: s.trades ? s.trades.split(',') : [], options: TRADES().filter(x => x[0] !== 'otro'), hint: s.id ? '' : t('Si lo deja vacío y tiene usuario, se usan los trades de su usuario.') },
+    { name: 'trades', label: t('Trades que hace en esta obra'), type: 'checks', addList: 'trade', value: s.trades ? s.trades.split(',') : [], options: TRADES().filter(x => x[0] !== 'otro'), hint: s.id ? '' : t('Si lo deja vacío y tiene usuario, se usan los trades de su usuario.') },
     { name: 'notes', label: t('Notas'), type: 'textarea', value: s.notes },
   ];
   // Escoger un sub ya registrado (o su usuario) rellena nombre, qué hace, trades, usuario y notas. El monto es de cada obra.
@@ -1344,7 +1475,7 @@ async function newUserDialog(pre = {}) {
       { name: 'username', label: t('Usuario (para entrar)'), required: true, value: pre.username || '', hint: t('Ej. pedro.g — sin espacios. La contraseña la inventa la app y la persona pone la suya al entrar.') },
       { name: 'phone', label: t('Teléfono'), type: 'tel', value: pre.phone || '', hint: t('Para mandarle su acceso por texto o WhatsApp') },
       { name: 'trade', label: t('Oficio / empresa'), hint: t('Solo para trabajadores y subs') },
-      { name: 'trades', label: t('Trades que hace (puede ser más de uno)'), type: 'checks', value: pre.trades || [], options: TRADES().filter(x => x[0] !== 'otro'), hint: t('Al poner una plantilla, la app le asigna sola las tareas de esos trades en las obras donde esté.') },
+      { name: 'trades', label: t('Trades que hace (puede ser más de uno)'), type: 'checks', addList: 'trade', value: pre.trades || [], options: TRADES().filter(x => x[0] !== 'otro'), hint: t('Al poner una plantilla, la app le asigna sola las tareas de esos trades en las obras donde esté.') },
       { name: 'pay_type', label: t('Si es trabajador: cómo se le paga'), type: 'select', value: 'sub', options: [['sub', t('Como sub (precio por trabajo)')], ['hora', t('Por hora')]] },
       { name: 'rate_cents', label: t('Si es por hora: pago por hora ($)'), type: 'money', hint: t('Solo lo ven los dueños') },
       { name: 'pm_limit_cents', label: t('Si es project manager: límite por gasto ($)'), type: 'money', value: '500', hint: t('Arriba de esto, el gasto lo autoriza un dueño') },
@@ -1376,7 +1507,7 @@ async function viewUsers(app) {
         { name: 'lang', label: t('Idioma'), type: 'select', value: u.lang || 'es', options: langOpts },
         { name: 'phone', label: t('Teléfono'), type: 'tel', value: u.phone },
         { name: 'trade', label: t('Oficio / empresa'), value: u.trade },
-        ...(u.role === 'worker' ? [{ name: 'trades', label: t('Trades que hace (puede ser más de uno)'), type: 'checks', value: u.trades || [], options: TRADES().filter(x => x[0] !== 'otro') }] : []),
+        ...(u.role === 'worker' ? [{ name: 'trades', label: t('Trades que hace (puede ser más de uno)'), type: 'checks', addList: 'trade', value: u.trades || [], options: TRADES().filter(x => x[0] !== 'otro') }] : []),
         { name: 'active', label: t('Acceso'), type: 'select', value: u.active ? '1' : '0', options: [['1', t('Activo')], ['0', t('Sin acceso (bloqueado)')]] },
         { name: 'password', label: t('Nueva contraseña (dejar vacío para no cambiar)'), type: 'password' },
         ...(u.role === 'pm' ? [{ name: 'pm_limit_cents', label: t('Límite por gasto ($)'), type: 'money', value: centsToInput(u.pm_limit_cents), hint: t('Arriba de esto, el gasto lo autoriza un dueño') },
@@ -1455,10 +1586,7 @@ async function viewAccount(app) {
     await modulesCard(app);
     await smsSettingsCard(app);
     await driveSettingsCard(app);
-    const b = document.createElement('div'); b.className = 'card';
-    b.innerHTML = `<h2>${t('Respaldo')}</h2><p class="small muted">${t('La app guarda una copia automática cada día (últimos 14 días) en la carpeta datos/backups. Aquí puede descargar una copia ahora para guardarla en otro lugar (USB, Google Drive). Las fotos están en datos/files.')}</p>
-      <a class="btn primary" href="/api/backup">${t('Descargar respaldo de la base de datos')}</a>`;
-    app.appendChild(b);
+    if (!ME.isPm && !ME.isOffice) await backupCard(app);
   }
 }
 
@@ -1916,7 +2044,9 @@ async function viewCalendar(app) {
     start = add(iso(first), -first.getUTCDay()); end = add(iso(last), 6 - last.getUTCDay());
   } else if (mode === 'semana') { start = add(cur, -D(cur).getUTCDay()); end = add(start, 6); }
   else { start = end = cur; }
-  const who = viewCalendar.user || '';
+  // v2.38: cada quien puede ver "Mi calendario" (solo lo suyo). La app recuerda lo que escogió.
+  if (viewCalendar.user === undefined) { try { viewCalendar.user = localStorage.getItem('ee_calwho_' + ME.id) || ''; } catch { viewCalendar.user = ''; } }
+  const who = viewCalendar.user === 'me' ? String(ME.id) : (viewCalendar.user || '');
   const [rows, users] = await Promise.all([
     api('GET', `/api/calendar?from=${start}&to=${end}${who ? '&user=' + who : ''}`),
     BOSS() ? api('GET', '/api/users') : Promise.resolve([]),
@@ -1943,7 +2073,7 @@ async function viewCalendar(app) {
     : cap(fmtD(cur, { weekday: 'long', day: 'numeric', month: 'long' }));
   const wd = [...Array(7)].map((_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toLocaleDateString(loc, { weekday: 'short', timeZone: 'UTC' }));
   const days = []; for (let d = start; d <= end; d = add(d, 1)) days.push(d);
-  const workers = users.filter(u => u.role === 'worker' && u.active);
+  const workers = users.filter(u => ['worker', 'owner', 'pm', 'admin', 'sales'].includes(u.role) && u.active && u.id !== ME.id && !u.is_agent);
   const L = { mes: [t('Mes anterior'), t('Mes siguiente')], semana: [t('Semana anterior'), t('Semana siguiente')], dia: [t('Día anterior'), t('Día siguiente')] }[mode];
   let body;
   if (mode === 'mes') body = `<div class="cal">${wd.map(w => `<div class="cal-h">${esc(w)}</div>`).join('')}
@@ -1956,7 +2086,7 @@ async function viewCalendar(app) {
   app.innerHTML = `<div class="row between wrap"><h1 style="margin:0">${esc(title)}</h1>
     <div class="row wrap calnav"><div class="seg" role="group">${[['dia', t('Día')], ['semana', t('Semana')], ['mes', t('Mes')]].map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}" aria-pressed="${k === mode}">${l}</button>`).join('')}</div>
       <span class="row" style="gap:.4rem"><button id="prev" aria-label="${L[0]}">←</button><button id="tod">${t('Hoy')}</button><button id="next" aria-label="${L[1]}">→</button></span></div></div>
-    ${BOSS() ? `<div class="row" style="margin:.75rem 0"><select id="who" style="width:auto"><option value="">${t('Todos')}</option>${workers.map(w => `<option value="${w.id}" ${String(w.id) === String(who) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
+    ${BOSS() ? `<div class="row" style="margin:.75rem 0"><select id="who" style="width:auto"><option value="">${t('Todos')}</option><option value="me" ${viewCalendar.user === 'me' ? 'selected' : ''}>📌 ${t('Mi calendario')}</option>${workers.map(w => `<option value="${w.id}" ${viewCalendar.user !== 'me' && String(w.id) === String(who) ? 'selected' : ''}>${esc(w.name)}${w.role !== 'worker' ? ' · ' + esc(ROLE()[w.role] || w.role) : ''}</option>`).join('')}</select>
       <span class="small muted">${t('Toque una tarea para reprogramarla o avisar un atraso.')}</span></div>`
       : `<p class="small muted">${t('Sus tareas programadas. Toque una para avisar si se va a atrasar.')}</p>`}
     ${mode === 'dia' ? '' : `<div class="legend small"><span class="chip s-pendiente">${t('Pendiente')}</span><span class="chip s-en_progreso">${t('En progreso')}</span><span class="chip s-hecho">${t('Hecho')}</span><span class="chip late">${t('Atrasada')}</span><span>⏳ ${t('esperando respuesta')}</span></div>`}
@@ -1967,7 +2097,7 @@ async function viewCalendar(app) {
   $('#tod').onclick = () => go(now);
   $$('[data-mode]', app).forEach(b => { b.onclick = () => go(cur, b.dataset.mode); });
   $$('[data-day]', app).forEach(a => { a.onclick = e => { e.preventDefault(); go(a.dataset.day, 'dia'); }; });
-  if ($('#who')) $('#who').onchange = e => { viewCalendar.user = e.target.value; viewCalendar(app); };
+  if ($('#who')) $('#who').onchange = e => { viewCalendar.user = e.target.value; try { localStorage.setItem('ee_calwho_' + ME.id, e.target.value); } catch { /* */ } viewCalendar(app); };
   const reload = () => viewCalendar(app);
   $$('[data-t]', app).forEach(b => {
     b.onclick = async () => {
@@ -1994,10 +2124,56 @@ const docBadge = d => waitingOther(d) ? `<span class="badge b-cotizado">${t('Fal
   ? (d.paid_at ? `<span class="badge b-hecho">${t('Pagado')}</span>` : d.paid_cents ? `<span class="badge b-en_progreso">${t('Pago parcial: {a} de {b}', { a: fmt(d.paid_cents), b: fmt(d.total_cents) })}</span>` : `<span class="badge b-en_progreso">${t('Aprobado: por pagar')}</span>`)
   : `<span class="badge ${{ enviado: 'b-cotizado', aceptado: 'b-hecho', rechazado: 'b-rechazado' }[d.status] || ''}">${DOC_STATUS()[d.status]}</span>`;
 
-// Lee un archivo (foto o PDF) para mandarlo.
-function readDocFile(file) {
+// v2.38: "modo escáner" para tickets y documentos. Después de la foto: recorta el fondo (mesa, mano, carro),
+// pasa a blanco y negro con buen contraste y la achica. Queda como una hoja escaneada, se lee igual o mejor
+// y pesa mucho menos (unos 100–250 KB en vez de 0.5–1 MB).
+function scanImage(file, max = 1700, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) return reject(new Error(t('Seleccione una imagen (foto)')));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      try {
+        // 1) Versión chica para encontrar la hoja (la parte clara).
+        const sw = 240, ss = sw / Math.max(img.width, img.height), w0 = Math.max(1, Math.round(img.width * ss)), h0 = Math.max(1, Math.round(img.height * ss));
+        const sc = document.createElement('canvas'); sc.width = w0; sc.height = h0;
+        const sx = sc.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0, w0, h0);
+        const sd = sx.getImageData(0, 0, w0, h0).data, lum = new Float32Array(w0 * h0);
+        for (let i = 0; i < w0 * h0; i++) lum[i] = 0.299 * sd[i * 4] + 0.587 * sd[i * 4 + 1] + 0.114 * sd[i * 4 + 2];
+        const sorted = Array.from(lum).sort((a, b) => a - b), paper = sorted[Math.floor(sorted.length * 0.9)];
+        const thr = Math.max(90, paper * 0.72);
+        const rowOk = y => { let n = 0; for (let x = 0; x < w0; x++) if (lum[y * w0 + x] > thr) n++; return n / w0 > 0.25; };
+        const colOk = x => { let n = 0; for (let y = 0; y < h0; y++) if (lum[y * w0 + x] > thr) n++; return n / h0 > 0.25; };
+        let top = 0, bot = h0 - 1, left = 0, right = w0 - 1;
+        while (top < bot && !rowOk(top)) top++; while (bot > top && !rowOk(bot)) bot--;
+        while (left < right && !colOk(left)) left++; while (right > left && !colOk(right)) right--;
+        // Si lo que queda es muy chico, no se recorta (mejor toda la foto que perder parte del ticket).
+        if ((right - left + 1) * (bot - top + 1) < w0 * h0 * 0.18) { top = 0; left = 0; bot = h0 - 1; right = w0 - 1; }
+        const m = 4; top = Math.max(0, top - m); left = Math.max(0, left - m); bot = Math.min(h0 - 1, bot + m); right = Math.min(w0 - 1, right + m);
+        const cx = left / ss, cy = top / ss, cw = (right - left + 1) / ss, ch = (bot - top + 1) / ss;
+        // 2) Recorte a buen tamaño, en grises, con contraste (lo oscuro más oscuro, el papel blanco).
+        const scale = Math.min(1, max / Math.max(cw, ch));
+        const c = document.createElement('canvas'); c.width = Math.round(cw * scale); c.height = Math.round(ch * scale);
+        const cx2 = c.getContext('2d', { willReadFrequently: true }); cx2.drawImage(img, cx, cy, cw, ch, 0, 0, c.width, c.height);
+        const id = cx2.getImageData(0, 0, c.width, c.height), d = id.data, hist = new Uint32Array(256);
+        for (let i = 0; i < d.length; i += 4) { const g = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) | 0; d[i] = g; hist[g]++; }
+        const n = d.length / 4; let acc = 0, lo = 0, hi = 255;
+        for (let g = 0; g < 256; g++) { acc += hist[g]; if (acc > n * 0.02) { lo = g; break; } }
+        acc = 0; for (let g = 255; g >= 0; g--) { acc += hist[g]; if (acc > n * 0.25) { hi = g; break; } }
+        if (hi - lo < 40) { lo = Math.max(0, lo - 20); hi = Math.min(255, hi + 20); }
+        const k = 255 / Math.max(1, hi - lo);
+        for (let i = 0; i < d.length; i += 4) { let v = (d[i] - lo) * k; v = v < 0 ? 0 : v > 255 ? 255 : v; d[i] = d[i + 1] = d[i + 2] = v; }
+        cx2.putImageData(id, 0, 0);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', quality));
+      } catch (e) { URL.revokeObjectURL(url); compressImage(file, 2000, 0.85).then(resolve, reject); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(t('No se pudo leer la imagen'))); };
+    img.src = url;
+  });
+}
+// Lee un archivo (foto o PDF) para mandarlo. Con scan=true (tickets, invoices) la foto va en modo escáner.
+function readDocFile(file, scan = false) {
   if (!file) return Promise.resolve(null);
-  if (/^image\//.test(file.type)) return compressImage(file, 2000, 0.85);
+  if (/^image\//.test(file.type)) return scan ? scanImage(file) : compressImage(file, 2000, 0.85);
   if (file.type !== 'application/pdf') return Promise.reject(new Error(t('Use una foto o un PDF')));
   if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error(t('El PDF es muy grande (máximo 8 MB)')));
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error(t('No se pudo leer el archivo'))); r.readAsDataURL(file); });
@@ -2064,7 +2240,7 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
       btn.disabled = true;
       const body = { job_id: Number(f.job_id.value), type, number: f.number.value.trim(), date: f.date.value, due_date: f.due_date ? f.due_date.value : '',
         description: f.description.value.trim(), notes: f.notes.value.trim(), lines: lines.filter(l => l.desc.trim() || l.unit_cents).map(l => ({ desc: l.desc.trim(), qty: Number(l.qty), unit_cents: l.unit_cents })),
-        file: await readDocFile(f.file.files[0]), from_estimate_id: fromEst ? fromEst.id : undefined, reason: f.reason ? f.reason.value.trim() : undefined };
+        file: await readDocFile(f.file.files[0], true), from_estimate_id: fromEst ? fromEst.id : undefined, reason: f.reason ? f.reason.value.trim() : undefined };
       const r = doc ? await api('PUT', `/api/docs/${doc.id}`, body) : await api('POST', '/api/docs', body);
       close(); toast(!doc ? t('Enviado al dueño para su revisión') : asOwner && r.prev ? t('Guardado. Falta la aprobación del otro dueño.') : asOwner ? t('Corrección guardada') : r.status === 'enviado' && (decided || doc.status === 'rechazado') ? t('Corrección enviada al dueño') : t('Guardado'));
       if (after) after();
@@ -2122,6 +2298,7 @@ async function notifyOwnersPermission(r) {
 // Detalle de un documento (renglones, total, archivo).
 function docDetail(d) {
   return `<div class="doc-head"><div><b>${docKind(d.type)} ${esc(d.number)}</b> ${docBadge(d)}<div class="small muted">${esc(d.sub_name || '')} · ${esc(d.client_name)} · ${fdate(d.date)}${d.due_date ? ' · ' + t('pagar antes del {d}', { d: fdate(d.due_date) }) : ''}</div></div></div>
+    ${d.made_by ? `<p class="small onbehalf">🧾 ${t('Hecho por {n} a nombre del sub', { n: esc(d.made_by_name || '') })}${d.sub_has_app ? '' : ' · ' + t('el sub no tiene la app')}</p>` : ''}
     ${d.description ? `<p>${esc(d.description)}</p>` : ''}
     <table class="doc-lines"><thead><tr><th>${t('Descripción')}</th><th class="num">${t('Cant.')}</th><th class="num">${t('Precio')}</th><th class="num">${t('Importe')}</th></tr></thead><tbody>
     ${d.lines.map(l => `<tr><td>${esc(l.desc)}</td><td class="num">${l.qty}</td><td class="num">${fmt(l.unit_cents)}</td><td class="num">${fmt(l.amount_cents)}</td></tr>`).join('')}</tbody>
@@ -2150,7 +2327,7 @@ function docDetail(d) {
 const HIST = () => ({ enviado: t('Enviado'), corregido: t('Corregido por el sub'), reenviado: t('Corregido y reenviado'), correccion_pedida: t('Corrección pedida por el sub'),
   correccion_aprobada: t('Corrección aprobada'), correccion_rechazada: t('Corrección rechazada: vuelve la versión anterior'), corregido_dueno: t('Corregido por el dueño'), permiso_pedido: t('Pidió permiso para corregir'), permiso_autorizado_1: t('Autorizó (falta el otro dueño)'), correccion_aprobada_1: t('Aprobó la corrección (falta el otro dueño)'),
   corregido_dueno_pendiente: t('Corregido por un dueño (espera al otro dueño)'), permiso_autorizado: t('Permiso autorizado'), permiso_negado: t('Permiso negado'),
-  aceptado: t('Aceptado'), aprobado: t('Aprobado (registrado como gasto)'), rechazado: t('Rechazado'), pagado: t('Pagado'), no_pagado: t('Marcado como no pagado') });
+  hecho_a_nombre_del_sub: t('Hecho a nombre del sub'), aceptado: t('Aceptado'), aprobado: t('Aprobado (registrado como gasto)'), rechazado: t('Rechazado'), pagado: t('Pagado'), no_pagado: t('Marcado como no pagado') });
 
 // Dueño: revisar y aprobar / rechazar.
 function reviewDocDialog(doc, after) {
@@ -2177,6 +2354,11 @@ function reviewDocDialog(doc, after) {
       <div class="foot"><button type="button" data-x>${t('Cerrar')}</button><button type="button" class="danger" data-deny>${t('Negar')}</button><button type="button" class="primary" data-auth>${t('Autorizar corrección')}</button></div>`
     : `<div class="foot">${!doc.paid_at && !doc.paid_cents && doc.status !== 'rechazado' ? `<button type="button" data-fix>${t('Corregir')}</button>` : ''}${isInv && doc.status === 'aprobado' ? (doc.paid_cents ? `<button type="button" data-unpay>${t('Quitar los pagos de este invoice')}</button>` : '') + (doc.paid_cents < doc.total_cents ? `<button type="button" class="primary" data-pay>${t('Registrar pago')}</button>` : '') : ''}<button type="button" data-x>${t('Cerrar')}</button></div>`}</form>`;
   document.body.appendChild(dlg);
+  // v2.38: quien lo hizo a nombre del sub no lo aprueba (tampoco un PM o la oficina): lo aprueba otro dueño.
+  if (doc.made_by && doc.status === 'enviado' && !doc.prev && (doc.made_by === ME.id || ME.role !== 'owner')) {
+    $$('button[type=submit]', dlg).forEach(b => b.remove());
+    const fo = $('.foot', dlg); if (fo) fo.insertAdjacentHTML('afterbegin', `<span class="small muted" style="margin-right:auto">${doc.made_by === ME.id ? t('Usted lo hizo a nombre del sub: lo aprueba el otro dueño.') : t('Lo aprueba un dueño.')}</span>`);
+  }
   if (iApproved(doc)) {
     $$('[data-auth], button[type=submit]', dlg).forEach(b => b.remove());
     const fo = $('.foot', dlg); if (fo) fo.insertAdjacentHTML('afterbegin', `<span class="small muted" style="margin-right:auto">✓ ${t('Usted ya aprobó. Falta el otro dueño.')}</span>`);
@@ -2347,7 +2529,7 @@ function scanFlow(jobId, after) {
     toast(files.length > 1 ? t('Leyendo {n} tickets…', { n: files.length }) : t('Leyendo ticket…'));
     const results = [];
     for (const f of files) {
-      try { results.push(await api('POST', '/api/scans', { file: await readDocFile(f), job_id: jobId || undefined })); }
+      try { results.push(await api('POST', '/api/scans', { file: await readDocFile(f, true), job_id: jobId || undefined })); }
       catch (e) { toast(e.message, true); }
     }
     if (results.length) scanResults(results, after);
@@ -2375,6 +2557,7 @@ async function scanResults(list, after) {
         ${s.error || !s.data ? (ME.role === 'worker'
           ? `<div class="scan-help">📷 ${t('La app no pudo leer este ticket.')} ${t('Si sabe el total, escríbalo y toque Guardar. Si no, toque “Que lo termine la oficina”.')}</div>`
           : `<div class="small muted">${t('No se pudo leer el ticket solo: llene los datos.')}</div>${s.why === 'oficina' ? `<div class="small">📨 ${t('El sub lo mandó para que la oficina lo termine.')}</div>` : ''}`) : ''}
+        ${da.lines && da.lines.length ? `<details class="items-d"><summary>📋 ${t('Artículos del ticket ({n})', { n: da.lines.length })}</summary>${itemsTable(da.lines, { tax_cents: da.tax_cents, total_cents: da.total_cents })}</details>` : ''}
         <div class="fields"><div class="field full"><label>${t('Obra')}</label><select data-k="job_id"><option value="">—</option>${opts(s.job_id)}</select></div>
         <div class="field"><label>${t('Monto ($)')}</label><input data-k="amount" inputmode="decimal" value="${da.total_cents ? (da.total_cents / 100).toFixed(2) : ''}"></div>
         <div class="field"><label>${t('Fecha')}</label><input data-k="date" type="date" value="${esc(da.date || today())}"></div>

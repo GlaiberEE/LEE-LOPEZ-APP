@@ -140,21 +140,23 @@ const HELP = [
       'A scanned ticket left "To assign" is recorded with "➗ With number / split".',
       'Owners: Expenses → "Company (overhead)" for tools, fuel, insurance, office…; "Tickets" to check the week against the card; "For the accountant (CSV)" downloads jobs and company for the period, in English. "⚙ Tax" changes the percentage.',
       'PM: expenses above your limit wait for an owner\'s approval.']] },
-  { id: 'subs', roles: ['owner', 'pm'], icon: '👷', screens: ['#/obra', '#/cuentas'],
+  { id: 'subs', roles: ['owner', 'pm', 'sales', 'admin'], icon: '👷', screens: ['#/obra', '#/cuentas'],
     es: ['Subs: estimados, invoices y pagos', [
       'Pestaña Subcontratistas de la obra: agregue al sub con lo acordado.',
       'El sub manda su estimado o invoice desde su app. Usted lo revisa en Inicio: aceptar el estimado lo suma a lo acordado; aprobar el invoice lo vuelve gasto.',
       '"Registrar pago": parcial o completo, con método (Zelle, cheque, depósito), fecha y número de confirmación.',
       'Plan de pago de cada sub (debajo de su renglón): 50/50, por avance o un solo pago al final (la app sugiere un solo pago si es menos de $3,500). La app dice cuánto toca pagar según sus tareas.',
       'Cada pago a un sub lo autorizan los dos dueños: uno toca "Pedir autorización del pago" y el otro lo aprueba en Inicio. Si lo pide un PM, firman los dos dueños. Se cambia en Mi cuenta → Pagos a subs y avisos.',
-      'Dinero → Cuentas → estado de cuenta de cada sub: lo pagado y lo que se le debe (PDF para mandarle).']],
+      'Dinero → Cuentas → estado de cuenta de cada sub: lo pagado y lo que se le debe (PDF para mandarle).',
+      'Si el sub no puede mandar su invoice (no sabe usar la app o no la tiene): "🧾 Invoice a nombre de un sub" (en Más, o en la pestaña Subs de la obra). Lo pueden hacer dueños, PMs, vendedores (en las obras que vendieron) y la oficina. Queda esperando y lo aprueba un dueño que NO sea quien lo hizo.']],
     en: ['Subs: estimates, invoices and payments', [
       'Job Subcontractors tab: add the sub with the agreed amount.',
       'The sub sends their estimate or invoice from their app. Review it on Home: accepting the estimate adds to the agreed amount; approving the invoice makes it an expense.',
       '"Record payment": partial or full, with method (Zelle, check, deposit), date and confirmation number.',
       'Each sub\'s payment plan (under their row): 50/50, by progress or one payment at the end (the app suggests one payment under $3,500). The app shows what is due based on their tasks.',
       'Every sub payment is approved by both owners: one taps "Request payment approval" and the other approves it on Home. If a PM requests it, both owners sign. Change it in My account → Sub payments and notices.',
-      'Money → Accounts → each sub\'s statement: paid and owed (PDF to send them).']] },
+      'Money → Accounts → each sub\'s statement: paid and owed (PDF to send them).',
+      'If the sub cannot send their invoice (cannot use the app or does not have it): "🧾 Invoice on behalf of a sub" (in More, or in the job\'s Subs tab). Owners, PMs, salespeople (on jobs they sold) and the office can make it. It waits and an owner who did NOT make it approves it.']] },
   { id: 'client', roles: ['owner', 'pm'], icon: '💵', screens: ['#/obra', '#/cuentas'],
     es: ['Cobrar al cliente', [
       'Botón "PDF para el cliente": estimado o contrato con change orders y pagos.',
@@ -613,11 +615,15 @@ const HELP = [
       'Owner: to turn them on, see My account → Text messages.']] },
   { id: 'backup', roles: ['owner'], icon: '💾', screens: ['#/cuenta'],
     es: ['Respaldos', [
-      'La app guarda una copia cada día (las últimas 14).',
-      'Mi cuenta → "Descargar respaldo": guárdelo en Google Drive o una USB cada semana.']],
+      'La app guarda una copia cada día en el disco de Render (las últimas 14) y Render guarda una foto del disco cada día.',
+      'Mi cuenta → Ajustes de la empresa → 🛟 Respaldos: "Respaldo completo (base + fotos)" o "Solo la base de datos".',
+      'Copia de cada noche en Google Drive (2 a.m.): se configura una vez con una unidad compartida de Google Workspace. La tarjeta dice la última copia y si falló.',
+      'Restaurar: de una copia del disco, de un .db que suba o de Google Drive. Escriba el motivo; si hay otro dueño, él lo autoriza. Antes se guarda cómo estaba todo y la app se reinicia sola.']],
     en: ['Backups', [
-      'The app saves a copy every day (last 14).',
-      'My account → "Download backup": save it to Google Drive or a USB every week.']] },
+      'The app saves a copy every day on the Render disk (last 14) and Render takes a snapshot of the disk every day.',
+      'My account → Company settings → 🛟 Backups: "Full backup (database + photos)" or "Database only".',
+      'Nightly copy in Google Drive (2 a.m.): set up once with a Google Workspace shared drive. The card shows the last copy and whether it failed.',
+      'Restore: from a disk copy, a .db you upload or Google Drive. Write the reason; if there is another owner, they approve it. How everything was is saved first and the app restarts by itself.']] },
 
   // ---------- project manager ----------
   { id: 'pmday', roles: ['pm'], icon: '📝', screens: ['#/'],
@@ -783,6 +789,46 @@ function videosCard(role) {
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-video]'); if (!b) return; e.preventDefault(); const v = VIDEOS.find(x => x.id === b.dataset.video); if (v) videoDialog(v); });
 
+// v2.38: búsqueda de la Ayuda que entiende como habla la gente: sin acentos, palabra por palabra,
+// singular/plural, faltas de ortografía chicas y palabras parecidas (recibo = ticket = receipt…).
+const hNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const H_STOP = new Set('a al como con cual cuando de del donde el en es esta este hacer hago la las le lo los me mi para pero por que se si sin su un una y yo puedo quiero como_se how do i the to of in is a an and or my can what where when'.split(' '));
+const H_SYN = [['recibo', 'ticket', 'receipt', 'factura', 'nota', 'escanear', 'scan', 'escaneo'], ['pago', 'pagar', 'payment', 'pay', 'cobro', 'cobrar', 'abono', 'deposito'],
+  ['contrasena', 'password', 'clave', 'acceso', 'entrar', 'login', 'usuario', 'olvide'], ['foto', 'fotos', 'imagen', 'photo', 'picture', 'camara'],
+  ['sub', 'subcontratista', 'subcontractor', 'trabajador', 'worker', 'crew'], ['invoice', 'factura', 'cuenta', 'bill'], ['gasto', 'expense', 'compra', 'material', 'materiales'],
+  ['cliente', 'client', 'customer', 'homeowner'], ['obra', 'job', 'proyecto', 'project', 'trabajo'], ['tarea', 'task', 'pendiente', 'todo'],
+  ['calendario', 'calendar', 'agenda', 'fecha', 'semana', 'mes'], ['cambio', 'change', 'change order', 'co', 'extra'], ['estimado', 'estimate', 'cotizacion', 'quote', 'presupuesto'],
+  ['idioma', 'language', 'ingles', 'english', 'espanol', 'spanish', 'traducir', 'translate'], ['aviso', 'notificacion', 'notification', 'alerta', 'push', 'mensaje', 'texto', 'sms', 'whatsapp'],
+  ['video', 'videos', 'tutorial'], ['seleccion', 'escoger', 'selection', 'color', 'colores', 'terminado'], ['permiso', 'permit', 'inspeccion', 'inspection', 'ciudad', 'city'],
+  ['garantia', 'warranty'], ['reporte', 'report', 'informe'], ['firma', 'firmar', 'sign', 'signature', 'aprobar', 'approve']];
+// Raíz: las primeras 5 letras en palabras largas (cambiar = cambie = cambio; recibos = recibo).
+const stemH = w => w.length >= 6 ? w.slice(0, 5) : w.length > 4 ? w.replace(/(es|s)$/, '') : w;
+function hWords(q) { return hNorm(q).split(' ').filter(w => w && !H_STOP.has(w) && (w.length > 1 || /\d/.test(w))); }
+function hEdit1(a, b) { // ¿difieren en a lo más una letra (cambiada, de más o de menos)?
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, e = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return e + (a.length - i) + (b.length - j) <= 1;
+}
+function hScore(words, hay, title, wt = {}) {
+  const toks = hay.split(' '), set = new Set(toks.map(stemH)), tset = new Set(String(title || '').split(' ').map(stemH));
+  let total = 0, hit = 0;
+  for (const w0 of words) {
+    const w = stemH(w0), alts = new Set([w]);
+    for (const g of H_SYN) if (g.some(x => stemH(x) === w || (w.length >= 5 && hEdit1(w, stemH(x))))) g.forEach(x => alts.add(stemH(x)));
+    let best = 0;
+    for (const a of alts) {
+      if (set.has(a)) best = Math.max(best, a === w ? 3 : 2);
+      else if (a.length >= 4 && toks.some(t => t.startsWith(a))) best = Math.max(best, a === w ? 2 : 1.5);
+      if (tset.has(a)) best += 1;
+    }
+    if (!best && w.length >= 5 && toks.some(t => t.length >= 4 && hEdit1(w, stemH(t)))) best = 1;
+    if (best) { let c = 0; for (const t of toks) if (alts.has(stemH(t))) c++; best += Math.min(c, 4) * 0.25; } // sale varias veces = el tema trata de eso
+    if (best) hit++; total += best * (wt[w0] ?? 1);
+  }
+  if (!hit) return 0;
+  return total * (hit === words.length ? 2 : 1) / words.length;
+}
 async function viewHelp(app, from) {
   // Primero lo que es solo para su papel; los pasos que son para otro papel no se muestran.
   const all = helpFor(ME).map((h, i) => ({ h, i })).sort((a, b) => (ME.role !== 'owner' ? a.h.roles.length - b.h.roles.length : 0) || a.i - b.i).map(x => x.h);
@@ -791,7 +837,9 @@ async function viewHelp(app, from) {
   const L2 = h => { const [title, steps] = h[LANG === 'en' ? 'en' : 'es']; return [title, steps.filter(mine)]; };
   const base = !from ? '' : from === 'inicio' ? '#/' : '#/' + String(from).split('/')[0];
   const here = base ? all.filter(h => h.screens.some(s => s === base || (s !== '#/' && base.startsWith(s)))) : [];
-  const card = (h, open) => `<details class="card help" ${open ? 'open' : ''} data-s="${esc((L2(h)[0] + ' ' + L2(h)[1].join(' ')).toLowerCase())}">
+  // Lo que se busca: el tema en los dos idiomas (así "receipt" o "recibo" encuentran lo mismo).
+  const both = h => [h.es, h.en].filter(Boolean).map(([ti, st]) => ti + ' ' + st.join(' ')).join(' ');
+  const card = (h, open) => `<details class="card help" ${open ? 'open' : ''} data-s="${esc(hNorm(both(h)))}" data-t="${esc(hNorm([h.es, h.en].filter(Boolean).map(x => x[0]).join(' ')))}">
     <summary><span class="hic">${h.icon}</span><b>${esc(L2(h)[0])}</b></summary><ol>${L2(h)[1].map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>`;
   const role = HELP_ROLE[ME.role] || ['', ''];
   app.innerHTML = `<div class="row between wrap"><h1 style="margin:0">❓ ${hx('Ayuda', 'Help')}</h1><span class="badge b-en_progreso">${esc(hx(role[0], role[1]))}</span></div>
@@ -807,9 +855,19 @@ async function viewHelp(app, from) {
     <div class="card small muted">${ME.role === 'owner' ? hx('La guía completa con todos los detalles está en el archivo LEEME.md que viene con la app.', 'The full guide with all details is in the LEEME.md file that comes with the app.')
       : hx('¿Sigue con dudas? Escríbale a su contacto en la empresa.', 'Still have questions? Message your contact at the company.')}</div>`;
   $('#hq', app).oninput = e => {
-    const q = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const words = hWords(e.target.value);
     let n = 0;
-    $$('details.help', app).forEach(d => { const ok = !q || d.dataset.s.normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q); d.hidden = !ok; if (ok) n++; if (q && ok) d.open = true; });
+    const cards = $$('details.help', app);
+    // Peso de cada palabra: si sale en casi todos los temas, cuenta poco ("cambiar"); si es rara, mucho ("idioma").
+    const wt = {};
+    for (const w of words) { const df = cards.filter(d => hScore([w], d.dataset.s, '') > 0).length; wt[w] = df ? Math.log(1 + cards.length / df) : 0; }
+    cards.forEach(d => {
+      const sc = words.length ? hScore(words, d.dataset.s, d.dataset.t, wt) : 1;
+      d.hidden = sc <= 0; d.style.order = words.length ? String(-Math.round(sc * 10)) : '';
+      if (sc > 0) n++; if (words.length && sc > 0 && n <= 3) d.open = true;
+    });
+    // Los que más se parecen, primero.
+    if (words.length) for (const box of new Set(cards.map(c => c.parentElement))) [...box.querySelectorAll(':scope > details.help')].sort((a, b) => Number(a.style.order) - Number(b.style.order)).forEach(c => box.appendChild(c));
     $('#hnone', app).hidden = n > 0;
   };
   // Novedades de las últimas versiones, y buscar actualización a mano.

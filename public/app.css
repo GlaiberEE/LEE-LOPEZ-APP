@@ -1087,3 +1087,39 @@ dialog.fileview .empty { color: #fff; padding: 2rem; }
 .vmain { width: 100%; }
 .vmain b { font-size: 1.15rem; }
 .vmain .vplay { width: 60px; height: 60px; font-size: 24px; left: 14px; top: auto; bottom: 74px; }
+
+/* v2.38: invoice hecho a nombre de un sub */
+.onbehalf { background: rgba(197,224,99,.25); border-radius: 8px; padding: .35rem .6rem; display: inline-block; }
+.sil { margin: .4rem 0; padding: .5rem; border: 1px solid rgba(0,0,0,.12); border-radius: 10px; }
+.sil > input { width: 100%; margin-bottom: .35rem; }
+.sil .row { gap: .6rem; align-items: center; flex-wrap: wrap; }
+
+/* v2.38: desglose del ticket */
+.items-t td, .items-t th { padding: .3rem .4rem; }
+.items-t tfoot td { border-top: 1px solid rgba(0,0,0,.15); }
+.items-d { margin: .4rem 0 .6rem; }
+.items-d summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+
+/* v2.38: botón Atrás en la barra de arriba (teléfono) */
+#topbar .backbtn { background: transparent; border: 0; color: #fff; font-size: 2rem; line-height: 1; width: 44px; height: 44px; margin: 0 .1rem 0 -.5rem; padding: 0; cursor: pointer; }
+#topbar .backbtn[hidden] { display: none; }
+/* v2.38: visor de fotos y recibos: nada debajo de la batería, y "Cerrar" grande abajo */
+dialog.fileview .fv-close, dialog.viewer .fv-close { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 5;
+  min-height: 52px; padding: 0 1.6rem; border-radius: 999px; border: 0; background: #161616; color: var(--lime, #C5E063); font-size: 1.05rem; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+@media (max-width: 640px) {
+  dialog.fileview { padding-top: env(safe-area-inset-top); background: #1F2124; }
+  dialog.fileview .fv-bar { padding-top: .55rem; }
+  dialog.fileview .fv-body { height: calc(100vh - 58px - env(safe-area-inset-top)); padding-bottom: 90px; }
+  dialog.viewer { padding-top: env(safe-area-inset-top); }
+}
+dialog.vdlg { padding-top: max(1rem, env(safe-area-inset-top)); }
+
+.addopt { margin-top: .45rem; gap: .4rem; }
+.addopt input { flex: 1 1 160px; }
+
+/* v2.38: respaldos */
+#respaldos h3 { margin: 1rem 0 .4rem; font-size: 1.02rem; }
+#respaldos h4 { margin: .8rem 0 .3rem; font-size: .95rem; }
+#respaldos .restore { margin-top: 1rem; border-top: 1px solid rgba(0,0,0,.1); padding-top: .6rem; }
+#respaldos .restore summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.bk-list li { padding: .35rem 0; border-bottom: 1px solid rgba(0,0,0,.06); gap: .4rem; }

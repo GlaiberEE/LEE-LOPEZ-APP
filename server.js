@@ -40,14 +40,14 @@ function readBody(req, limit = 12 * 1024 * 1024) {
 
 // Vida de la cookie = vida de la sesión en el servidor (7 días quien maneja dinero, 30 subs y clientes).
 const maxAge = s => Math.max(60, Math.round((((s && s.expires) || Date.now() + 86400000) - Date.now()) / 1000));
-function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, smsSend, driveFetch } = {}) {
+function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, smsSend, driveFetch, onRestore } = {}) {
   // Una base de datos por empresa (Elevated Exteriors, JKL Homes…). Nada se mezcla entre empresas.
   let list = CO.loadConfig(dataDir);
   const companies = new Map();
   const mount = c => {
     const cdb = open(CO.dirFor(dataDir, list, c.key));
     CO.stamp(cdb, c, c.key === list[0].key);
-    companies.set(c.key, { ...c, db: cdb, table: routes(cdb, { scanExtractor, planAI, smsSend, driveFetch }) });
+    companies.set(c.key, { ...c, db: cdb, table: routes(cdb, { scanExtractor, planAI, smsSend, driveFetch, onRestore }) });
   };
   list.forEach(mount);
   const first = list[0].key;
@@ -144,7 +144,7 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
         }
         let body = {};
         if (req.method !== 'GET') {
-          const raw = await readBody(req, /^\/api\/(jobs\/\d+\/docs|job-docs\/\d+)$/.test(url.pathname) ? 36 * 1024 * 1024 : undefined);
+          const raw = await readBody(req, url.pathname === '/api/backups/upload' ? 160 * 1024 * 1024 : /^\/api\/(jobs\/\d+\/docs|job-docs\/\d+)$/.test(url.pathname) ? 36 * 1024 * 1024 : undefined);
           try { body = raw ? JSON.parse(raw) : {}; } catch { return json(400, { error: 'JSON inválido' }); }
           if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
         }
@@ -268,13 +268,14 @@ if (require.main === module) {
   const dataDir = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'datos'));
   const port = Number(process.env.PORT || 8090);
   const host = process.env.HOST || '127.0.0.1';
-  const server = createServer({ dataDir, secureCookies: process.env.SECURE_COOKIES === '1' });
+  // Restaurar: la app se reinicia para poner el respaldo (Render la vuelve a prender sola en segundos).
+  const server = createServer({ dataDir, secureCookies: process.env.SECURE_COOKIES === '1', onRestore: () => setTimeout(() => { console.log('[respaldo] reiniciando para restaurar'); process.exit(0); }, 1500) });
   const runBackup = () => { for (const d of server.dbs()) try { autoBackup(d); } catch (e) { console.error('[respaldo]', e.message); } };
   runBackup(); setInterval(runBackup, 6 * 3600 * 1000).unref();
   // Avisos automáticos (resumen de PMs a las 7 am, recordatorio de nota a las 5 pm).
   const pmTick = () => server.dbs().forEach(d => require('./lib/pmreport').tick(d));
   setTimeout(pmTick, 60 * 1000).unref(); setInterval(pmTick, 30 * 60 * 1000).unref();
-  const salesTick = () => server.dbs().forEach(d => { require('./lib/sales').tick(d); try { require('./lib/followup').tick(d); } catch (e) { console.error('[pendientes]', e.message); } try { require('./lib/billing').check(d); } catch (e) { console.error('[cobros]', e.message); } try { require('./lib/inspections').tick(d); } catch (e) { console.error('[inspecciones]', e.message); } try { require('./lib/dayplan').tick(d); } catch (e) { console.error('[plan]', e.message); } try { require('./lib/history').tick(d); } catch (e) { console.error('[historial]', e.message); } try { require('./lib/docs').tick(d); } catch (e) { console.error('[documentos]', e.message); } try { require('./lib/digest').tick(d); } catch (e) { console.error('[resumen]', e.message); } try { require('./lib/inventory').tick(d); } catch (e) { console.error('[inventario]', e.message); } try { require('./lib/survey').tick(d); } catch (e) { console.error('[encuesta]', e.message); } try { require('./lib/selections').tick(d); } catch (e) { console.error('[selecciones]', e.message); } });
+  const salesTick = () => server.dbs().forEach(d => { require('./lib/sales').tick(d); try { require('./lib/followup').tick(d); } catch (e) { console.error('[pendientes]', e.message); } try { require('./lib/billing').check(d); } catch (e) { console.error('[cobros]', e.message); } try { require('./lib/inspections').tick(d); } catch (e) { console.error('[inspecciones]', e.message); } try { require('./lib/dayplan').tick(d); } catch (e) { console.error('[plan]', e.message); } try { require('./lib/history').tick(d); } catch (e) { console.error('[historial]', e.message); } try { require('./lib/docs').tick(d); } catch (e) { console.error('[documentos]', e.message); } try { require('./lib/digest').tick(d); } catch (e) { console.error('[resumen]', e.message); } try { require('./lib/inventory').tick(d); } catch (e) { console.error('[inventario]', e.message); } try { require('./lib/survey').tick(d); } catch (e) { console.error('[encuesta]', e.message); } try { require('./lib/selections').tick(d); } catch (e) { console.error('[selecciones]', e.message); } require('./lib/backups').tick(d).catch(e => console.error('[respaldo Drive]', e.message)); });
   setInterval(salesTick, 5 * 60 * 1000).unref();
   server.listen(port, host, () => {
     console.log('');

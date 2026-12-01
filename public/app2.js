@@ -3173,3 +3173,64 @@ async function clientSelectionsCard(app, j) {
   };
   draw(r.selections);
 }
+
+
+// ===== v2.38: invoice a nombre de un sub =====
+// Para cuando el sub no sabe o no puede usar la app (o no tiene usuario). Lo hace un dueño, PM, vendedor u oficina;
+// queda "enviado" y lo aprueba un dueño que NO sea quien lo hizo. Al sub con app le llega aviso.
+async function viewSubInvoice(app, jobId) {
+  const [opt, mine] = await Promise.all([api('GET', '/api/sub-invoices/options'), api('GET', '/api/sub-invoices/mine')]);
+  const jobs = opt.jobs || [];
+  const ST = { enviado: ['⏳', t('Esperando que lo apruebe un dueño')], aprobado: ['✅', t('Aprobado')], rechazado: ['✖', t('Rechazado')], aceptado: ['✅', t('Aceptado')] };
+  const lineRow = (l = {}) => `<div class="sil"><input data-k="desc" placeholder="${t('Qué se hizo')}" value="${esc(l.desc || '')}" maxlength="300" aria-label="${t('Qué se hizo')}">
+    <div class="row"><label class="small">${t('Cant.')} <input data-k="qty" type="number" inputmode="decimal" min="0" step="0.01" value="${l.qty ?? 1}" style="width:5em"></label>
+    <label class="small">${t('Precio')} $ <input data-k="unit" type="number" inputmode="decimal" min="0" step="0.01" value="${l.unit ?? ''}" style="width:7.5em"></label>
+    <button type="button" class="sm link" data-rm aria-label="${t('Quitar')}">✕</button></div></div>`;
+  app.innerHTML = `<h1>🧾 ${t('Invoice a nombre de un sub')}</h1>
+    <p class="muted">${t('Para cuando el sub no puede mandarlo él mismo. Queda esperando: lo aprueba un dueño que no sea quien lo hizo. Todavía no es gasto ni pago.')}</p>
+    ${jobs.length ? `<form class="card" id="f">
+      <div class="fields">
+        <div class="field full"><label for="job">${t('Obra')}</label><select id="job" required><option value="">${t('Escoja la obra')}</option>${jobs.map(j => `<option value="${j.id}" ${j.id === jobId ? 'selected' : ''}>${esc(j.client_name)}${j.address ? ' · ' + esc(j.address) : ''}</option>`).join('')}</select></div>
+        <div class="field full"><label for="sub">${t('Sub')}</label><select id="sub" required></select><p class="small muted" id="subnote"></p></div>
+        <div class="field"><label for="num">${t('Número del invoice')}</label><input id="num" maxlength="40" placeholder="${t('Automático si lo deja vacío')}"></div>
+        <div class="field"><label for="date">${t('Fecha')}</label><input id="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required></div>
+        <div class="field"><label for="due">${t('Fecha de pago')}</label><input id="due" type="date"></div>
+      </div>
+      <h3>${t('Renglones')}</h3><div id="lines">${lineRow()}</div>
+      <button type="button" class="sm" id="addl">+ ${t('Renglón')}</button>
+      <p class="big">${t('Total')}: <b id="tot">$0.00</b></p>
+      <div class="fields"><div class="field full"><label for="notes">${t('Notas')}</label><textarea id="notes" maxlength="1500" rows="2"></textarea></div>
+      <div class="field full"><label for="file">${t('Foto o PDF del invoice del sub (si tiene)')}</label><input id="file" type="file" accept="image/*,application/pdf"></div></div>
+      <button class="primary big" type="submit">${t('Mandar para aprobación')}</button>
+    </form>` : `<div class="card"><p>${t('No tiene obras donde hacer invoices a nombre de un sub.')}</p></div>`}
+    <div class="card"><h2>${t('Los que usted hizo')}</h2>${mine.length ? `<ul class="plain">${mine.map(d => `<li class="row between wrap">
+      <span><b>${esc(d.number)}</b> · ${esc(d.sub_name)} · ${esc(d.client_name || '')}<br><span class="small muted">${esc(d.date)} · ${ST[d.status] ? ST[d.status][0] + ' ' + ST[d.status][1] : esc(d.status)}${d.owner_note ? ' · ' + esc(d.owner_note) : ''}</span></span>
+      <span class="row"><b>${fmt(d.total_cents)}</b>${d.status === 'enviado' ? `<button class="sm" data-del="${d.id}">${t('Retirar')}</button>` : ''}</span></li>`).join('')}</ul>` : `<p class="muted">${t('Todavía no ha hecho ninguno.')}</p>`}</div>`;
+  for (const b of $$('[data-del]', app)) b.onclick = async () => {
+    if (!confirm(t('¿Retirar este invoice? Nadie lo ha revisado todavía.'))) return;
+    try { await api('DELETE', `/api/sub-invoices/${b.dataset.del}`); toast(t('Listo')); route(); } catch (e) { toast(e.message, true); }
+  };
+  const f = $('#f', app); if (!f) return;
+  const subs = () => { const j = jobs.find(x => x.id === Number($('#job', f).value)); const list = j ? j.subs : [];
+    $('#sub', f).innerHTML = list.length ? `<option value="">${t('Escoja el sub')}</option>` + list.map(s => `<option value="${s.id}">${esc(s.name)}${s.trade ? ' · ' + esc(s.trade) : ''}${s.has_app ? '' : ' · ' + t('sin app')}</option>`).join('') : `<option value="">${t('Esta obra no tiene subs: agréguelos en la obra, pestaña Subs')}</option>`;
+    $('#subnote', f).textContent = ''; };
+  const note = () => { const j = jobs.find(x => x.id === Number($('#job', f).value)); const s = j && j.subs.find(x => x.id === Number($('#sub', f).value));
+    $('#subnote', f).textContent = !s ? '' : s.has_app ? t('Al sub le llega un aviso y lo ve en su lista. Él no lo puede cambiar.') : t('Este sub no tiene la app: el invoice queda en la obra a su nombre.'); };
+  const read = () => $$('#lines .sil', f).map(r => ({ desc: $('[data-k=desc]', r).value.trim(), qty: Number($('[data-k=qty]', r).value || 0), unit_cents: Math.round(Number($('[data-k=unit]', r).value || 0) * 100) })).filter(l => l.desc || l.unit_cents);
+  const total = () => { $('#tot', f).textContent = fmt(read().reduce((a, l) => a + Math.round(l.qty * l.unit_cents), 0)); };
+  $('#job', f).onchange = () => { subs(); note(); }; $('#sub', f).onchange = note; subs();
+  $('#lines', f).addEventListener('input', total);
+  $('#lines', f).addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b && $$('#lines .sil', f).length > 1) { b.closest('.sil').remove(); total(); } });
+  $('#addl', f).onclick = () => { $('#lines', f).insertAdjacentHTML('beforeend', lineRow()); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', f); btn.disabled = true;
+    try {
+      const fileIn = $('#file', f).files[0];
+      const file = fileIn ? await readDocFile(fileIn, true) : undefined;
+      const r = await api('POST', '/api/sub-invoices', { job_id: Number($('#job', f).value), sub_id: Number($('#sub', f).value), number: $('#num', f).value.trim(),
+        date: $('#date', f).value, due_date: $('#due', f).value, lines: read(), notes: $('#notes', f).value.trim(), file });
+      toast(`${r.number}: ${t('mandado para aprobación')}`); route();
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
+  };
+}

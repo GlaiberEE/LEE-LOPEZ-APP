@@ -51,6 +51,44 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.38.0: respaldos completos, Google Drive y restaurar
+
+- Ver la sección **Respaldos** de este manual: respaldo completo (base + fotos), copia de cada noche en una unidad compartida de Google Drive y restaurar con la autorización del otro dueño.
+
+## Nuevo en v2.38.0: regresar, trades, ayuda, visor y calendario
+
+- **Regresar (teléfono):** las pantallas que no son de la barra de abajo tienen **‹** arriba a la izquierda. Regresa a la pantalla anterior, o a Inicio si la abrió desde un aviso.
+- **Trades nuevos al momento:** donde se marcan los trades de un sub o trabajador (Equipo → usuario, y Subs de la obra) hay "¿No está? Escriba otro" + **Agregar**. Se agrega a la lista de la empresa y queda marcado. Solo los dueños. También se siguen manejando en Categorías y listas.
+- **Buscar en la Ayuda:** sin acentos, palabra por palabra, singular/plural, faltas chicas ("recivos"), en inglés y con palabras parecidas (recibo = ticket = receipt; contraseña = password). Lo que más se parece sale primero.
+- **Fotos y recibos:** botón grande **✕ Cerrar** abajo. En el iPhone la barra de arriba ya no queda debajo de la batería y la señal.
+- **Calendario propio:** en Calendario, la lista de arriba tiene **📌 Mi calendario** (solo sus tareas), y también a los otros dueños, PMs, oficina y subs. Se ve por **Día, Semana o Mes**. La app recuerda lo que escogió cada persona.
+
+## Nuevo en v2.38.0: modo escáner
+
+- Al tocar **Escanear** (y en los invoices de subs), la foto se arregla en el teléfono antes de subirla: se **recorta** el fondo (mesa, mano, asiento), queda en **blanco y negro** con buen contraste y se achica. Pesa unas **3 veces menos** que antes y se lee igual o mejor.
+- Si no encuentra bien la hoja, no recorta (sube la foto completa) para no perder parte del ticket.
+- Otra opción en iPhone: al tocar Escanear → **Elegir archivo** → en Archivos, los tres puntos → **Escanear documentos**. Eso usa el escáner del iPhone (endereza la hoja) y sube un PDF.
+- Las fotos de obra, de avance y de materiales **no** cambian (siguen a color).
+
+## Nuevo en v2.38.0: tickets desglosados
+
+- Al escanear un ticket, la AI ahora lee **cada artículo**: descripción, SKU (si viene), cantidad, precio e importe (hasta 60 renglones; descuentos en negativo).
+- Antes de guardar: "📋 Artículos del ticket (N)" en el ticket escaneado.
+- Ya guardado: botón **📋 N** al lado del recibo en la lista de gastos. Muestra la suma, el impuesto y el total del ticket. Si el ticket se dividió en varios gastos, dice qué parte es ese gasto.
+- Solo los tickets escaneados desde esta versión traen el desglose (los de antes no se volvieron a leer).
+- Lo ven dueños, PMs (sus obras) y la oficina con permiso de gastos. Los subs no.
+
+## Nuevo en v2.38.0: invoice a nombre de un sub
+
+- **Más → 🧾 Invoice a nombre de un sub** (también en la pestaña Subs de cada obra).
+- **Quién lo hace:** dueños; PMs solo en sus obras; vendedores solo en las obras que vendieron; la oficina (admin). **No:** contadora, subs, clientes ni agentes de AI.
+- **Quién lo aprueba:** un dueño que **no** sea quien lo hizo. Si lo hizo Rob, lo aprueba Jack (y al revés). Un PM o la oficina no lo pueden aprobar, ni como solicitud.
+- Mientras espera **no es gasto ni pago**. Al aprobarlo se vuelve gasto de la obra como cualquier invoice. Los pagos a subs siguen igual (los dos dueños).
+- Sirve para **subs sin usuario** en la app (queda a nombre del sub de la obra). Si el sub tiene la app, le llega aviso y lo ve en su lista, pero **no lo puede cambiar ni borrar**.
+- Quien lo hizo lo puede **retirar** mientras nadie lo ha revisado. Todo queda en el historial y en la bitácora.
+- El vendedor solo ve los invoices que él hizo: nunca ve costos, gastos, ganancias ni pagos de la obra.
+- **Base de datos (v47):** la tabla de documentos de subs acepta subs sin usuario y guarda quién lo hizo. Es aditivo (se copian todos los documentos tal cual) y se puede regresar (`lib/migrations/047_sub_docs_for_sub.js`, función `down`), siempre que no haya invoices de subs sin usuario.
+
 ## Nuevo en v2.37.0: videos de Ayuda con voz de persona
 
 - Los 5 videos (instalar, dueños, PM, subs, clientes) ahora traen **voz grabada** (Dalia en español, Jenny en inglés) y música suave abajo. Ya no se usa la voz del teléfono.
@@ -741,9 +779,29 @@ Al crear una obra se carga la lista de tareas de su tipo (patio cover, outdoor l
 
 ## Respaldos
 
-- Cada día la app guarda una copia en `datos\backups` (se quedan las últimas 14).
-- En **Mi cuenta → Descargar respaldo** baja una copia para guardarla en otro lugar (USB, Google Drive).
-- Todo vive en la carpeta **`datos`**: `elevated.db` (la información) y `files` (fotos y recibos). **Respaldar esa carpeta = respaldar todo.**
+**Dónde está la información:** en Render, en el disco del servicio montado en `/data` (5 GB). Ahí están `elevated.db` (Elevated Exteriors), `empresas/jkl/elevated.db` (JKL Homes) y las carpetas de fotos, recibos, tickets y documentos (`files`, `receipts`, `scans`, `job-docs`, `papers`…).
+
+**Las capas de respaldo (v2.38):**
+1. **Copia diaria en el disco** (`/data/backups`, últimas 14). Rápida, pero está en el mismo disco.
+2. **Foto del disco de Render** cada 24 horas (se guardan al menos 7 días). Se restaura en Render → servicio → **Disks**. Ojo: regresa TODO el disco a ese día.
+3. **Copia de cada noche en Google Drive** (2 a.m.): la base **y todas las fotos** en un `.zip`, en una **unidad compartida** de Google Workspace. Se quedan las últimas 30. Si falla, les llega un aviso a los dueños.
+4. **Descargar a mano** (Mi cuenta → Ajustes de la empresa → 🛟 Respaldos): **Respaldo completo (base + fotos)** o **Solo la base de datos**.
+
+**Configurar Google Drive (una vez):**
+1. En Google Drive (cuenta de Workspace) cree una **Unidad compartida**, por ejemplo "Respaldos app".
+2. Agregue como miembro, con permiso **Administrador de contenido**, el correo del robot de Google (sale en la tarjeta 🛟 Respaldos; es la misma llave `GOOGLE_SERVICE_ACCOUNT_JSON` de importar).
+3. Copie la dirección de la unidad compartida y péguela en Render → Environment como **`GOOGLE_BACKUP_FOLDER_ID`**. Guarde y espere a que diga Live.
+4. En 🛟 Respaldos toque **Mandar una copia ahora** para probar.
+- Con un Gmail normal no funciona: Google no deja que un robot guarde archivos fuera de una unidad compartida.
+
+**Restaurar (🛟 Respaldos → ♻️ Restaurar un respaldo):**
+- De una **copia diaria del disco**, de un **archivo .db** que suba, o de una **copia de Google Drive** (esta trae también las fotos).
+- Si hay otro dueño, **él lo autoriza** (en Inicio, con su código de 6 dígitos si lo tiene). Hay que escribir el motivo.
+- Antes de restaurar, la app guarda **cómo estaba todo** (`backups/antes-de-restaurar-…db`), por si se arrepienten.
+- La app se **reinicia sola** (menos de un minuto) y queda anotado en el historial quién lo pidió.
+- Las fotos que ya están no se borran: solo se recuperan las que faltan.
+- Nunca se puede restaurar un respaldo de JKL en Elevated Exteriors ni al revés.
+- **Si se perdiera todo el servicio de Render:** se crea uno nuevo con el disco en `/data`, se ponen las mismas variables (incluida la de Drive), se crea un dueño temporal, y en 🛟 Respaldos → Copias en Google Drive → Restaurar.
 
 ## Seguridad (proporcional a una empresa de 2 dueños)
 
