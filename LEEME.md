@@ -51,6 +51,19 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.38.0: dividir el ticket por artículo
+
+- En el ticket escaneado (dueños y PMs): **📋 Dividir por artículo (N)**, o dentro de "Con número / dividir".
+- Sale cada artículo que leyó la AI, con su precio. A cada uno se le escoge **obra**, **partida (trade)** y categoría. Hay "Poner todos en" para empezar rápido.
+- Al tocar **Aplicar**, los artículos que van al mismo lugar se juntan en un renglón (con sus nombres como descripción) y el impuesto se reparte solo.
+- Si la suma de los artículos no cuadra con el subtotal (la AI leyó mal algo), la diferencia se pone en el renglón más grande y se avisa para revisar contra la foto.
+
+## Nuevo en v2.38.0: materiales para el cliente
+
+- La búsqueda de **Materiales** encuentra aunque no se escriba exacto: sin acentos, faltas chicas, en español o inglés (cedro = cedar, gris = gray, granito = granite). Lo que más se parece sale primero.
+- El cliente tiene **❤️ Me gusta este** en cada material: lo manda a una de sus selecciones pendientes (queda como su opción escogida y ustedes la aprueban como siempre) o solo avisa que le gusta. Al dueño y al PM les llega aviso.
+- Lo que ya está aprobado no se cambia desde ahí.
+
 ## Nuevo en v2.38.0: respaldos completos, Google Drive y restaurar
 
 - Ver la sección **Respaldos** de este manual: respaldo completo (base + fotos), copia de cada noche en una unidad compartida de Google Drive y restaurar con la autorización del otro dueño.

@@ -31,7 +31,7 @@ Prueba cambiada: `test/schedule.test.js` revisaba que la versión de la base fue
 
 ## Pruebas
 8 pruebas nuevas, todas pasan: dueño que lo hizo no aprueba y el otro sí; PM solo en sus obras y no aprueba; vendedor solo en sus obras y no ve dinero; oficina sí y no aprueba; contadora, sub y agente no; validaciones; el invoice normal del sub sigue igual; la migración copia todo, se repite sin hacer nada y se regresa.
-Toda la app: 262 pasan, 1 falla que **ya fallaba antes** (ver abajo).
+Toda la app: 264 pasan, 1 falla que **ya fallaba antes** (ver abajo).
 
 ## También en esta versión: tickets desglosados
 - La AI lee cada artículo del ticket (descripción, SKU, cantidad, precio, importe; hasta 60). Se guarda junto con lo que ya leía; **no cambia la base de datos**.
@@ -57,6 +57,12 @@ Toda la app: 262 pasan, 1 falla que **ya fallaba antes** (ver abajo).
 - **Sin cambio de base de datos.** 7 pruebas nuevas (zip, respaldo completo y permisos, Drive falso con éxito y con el error de "unidad compartida", restaurar con dos dueños y reinicio, restaurar de Drive con fotos, otra empresa / archivo malo / PM, y que nada se salga de la carpeta).
 - **Pendiente de probar con su cuenta real de Google Workspace:** no tengo acceso a Google desde aquí; el envío a Drive está probado con un Google falso.
 - El respaldo completo se arma en el momento: con muchas fotos puede tardar y ocupar espacio en el disco mientras se manda (se borra al terminar).
+
+## También: dividir el ticket por artículo y materiales para el cliente (sin cambio de base de datos)
+- **Dividir por artículo** (pantalla): cada artículo leído se manda a obra + partida (trade) + categoría; se agrupan en los renglones normales del ticket, así que el servidor valida igual que siempre (suma = subtotal, permisos por obra, duplicados, impuesto repartido). Diferencias de lectura van al renglón más grande con aviso. Solo dueños y PMs (los subs no ven partidas).
+- **Buscar materiales** sin escribir exacto (`lib/fuzzy.js`: acentos, plurales, faltas chicas, sinónimos español/inglés de materiales y colores).
+- **❤️ Me gusta este** (cliente): `GET /api/materials/:id/for-me` y `POST /api/materials/:id/like`. Lo manda a una selección pendiente de SU obra (queda "escogido"; la empresa aprueba como siempre) o solo avisa. No cambia lo aprobado; no toca obras de otros; subs no.
+- 2 pruebas nuevas.
 
 ## Cosas que vi y no cambié
 1. La prueba "reporte diario del PM… calificación del cliente" falla desde hoy también en la 2.37.0: tiene la fecha 2026-11-30 escrita fija y ya pasó. Es de la prueba, no de la app.

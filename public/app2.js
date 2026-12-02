@@ -612,7 +612,7 @@ async function materialDetail(id, after) {
         ${m.kind ? `<div><span class="muted small">${t('Tipo')}</span> ${esc(m.kind)}</div>` : ''}${m.color_name ? `<div><span class="muted small">${t('Color')}</span> ${esc(m.color_name)}${m.color_hex ? ` <span class="dotc" style="background:${esc(m.color_hex)}"></span>` : ''}</div>` : ''}
         ${m.finish ? `<div><span class="muted small">${t('Acabado')}</span> ${esc(m.finish)}</div>` : ''}</div>${m.notes ? `<p class="small">${esc(m.notes)}</p>` : ''}
         ${m.used_in ? `<p class="small muted">${t('Usado en')}: ${m.used_in.map(j => `<a href="#/obra/${j.id}/materiales">${esc(j.client_name)}</a>${j.area ? ' (' + esc(j.area) + ')' : ''}`).join(', ') || '—'}</p>` : ''}
-        ${staff ? `<button class="sm" data-ed>✎ ${t('Editar')}</button>` : ''}</div></div>
+        ${staff ? `<button class="sm" data-ed>✎ ${t('Editar')}</button>` : ''}${ME.role === 'client' ? `<button type="button" class="primary" data-like>❤️ ${t('Me gusta este')}</button>` : ''}</div></div>
     <h3>${t('Trabajos terminados con este material')}</h3>
     ${m.gallery.length ? `<div class="photos">${m.gallery.map(p => `<figure><img src="/files/${p.id}" data-view="${p.id}" alt="" loading="lazy"><figcaption>${esc(typeLabel(p.project_type))}${p.caption ? ' · ' + esc(p.caption) : ''}</figcaption></figure>`).join('')}</div>`
     : `<p class="empty">${t('Todavía no hay fotos de trabajos terminados con este material.')}</p>`}`;
@@ -622,6 +622,24 @@ async function materialDetail(id, after) {
   $$('[data-view]', dlg).forEach(i => { i.onclick = () => viewPhoto(i.dataset.view); });
   const z = $('[data-zoom]', dlg); if (z) z.onclick = () => { const v = document.createElement('dialog'); v.className = 'viewer'; v.innerHTML = `<img src="${m.image}" alt="">`; v.onclick = () => { v.close(); v.remove(); }; document.body.appendChild(v); v.showModal(); };
   const ed = $('[data-ed]', dlg); if (ed) ed.onclick = () => { close(); materialForm(m, after); };
+  // v2.38: el cliente manda este material a una de sus selecciones pendientes (o solo avisa que le gusta).
+  const lk = $('[data-like]', dlg);
+  if (lk) lk.onclick = async () => {
+    try {
+      const mine = await api('GET', `/api/materials/${m.id}/for-me`);
+      const send = async sid => { await api('POST', `/api/materials/${m.id}/like`, sid ? { selection_id: sid } : {}); toast(sid ? t('Listo: quedó como su opción. Su project manager lo revisa.') : t('Le avisamos a su project manager que le gusta.')); close(); };
+      if (!mine.length) return await send(null);
+      const d = document.createElement('dialog');
+      d.innerHTML = `<h2>❤️ ${t('¿Para qué lo quiere?')}</h2><p class="small muted">${esc(matTitle(m))}</p>
+        <div class="likelist">${mine.map(x => `<button type="button" class="selopt" data-sid="${x.id}"><div><b>${esc(LANG === 'en' ? x.label_en : x.label)}</b>${x.same_zone ? `<div class="small muted">${t('Recomendado para esta zona')}</div>` : ''}${x.chosen ? `<div class="small">✓ ${t('Ya es su opción')}</div>` : ''}</div></button>`).join('')}
+        <button type="button" class="selopt" data-sid=""><div><b>${t('Solo avisar que me gusta')}</b><div class="small muted">${t('Su project manager lo ve y le contesta')}</div></div></button></div>
+        <div class="foot"><button type="button" data-cx>${t('Cancelar')}</button></div>`;
+      document.body.appendChild(d); d.showModal();
+      const cx = () => { d.close(); d.remove(); };
+      $('[data-cx]', d).onclick = cx; d.addEventListener('cancel', e => { e.preventDefault(); cx(); });
+      $$('[data-sid]', d).forEach(b => { b.onclick = async () => { b.disabled = true; try { await send(b.dataset.sid ? Number(b.dataset.sid) : null); cx(); } catch (e) { toast(e.message, true); b.disabled = false; } }; });
+    } catch (e) { toast(e.message, true); }
+  };
   dlg.showModal();
 }
 async function materialForm(m, after) {
@@ -1903,7 +1921,7 @@ const PAYS = cur => vis(CAT.payMethods, cur).map(p => [p.key, L(p)]);
 const photoPickHtml = id => `<div class="photo-pick" id="${id}"><label class="btn pp-cam">📷 ${t('Tomar foto')}<input type="file" accept="image/*" capture="environment" hidden></label>
   <label class="btn">🖼️ ${t('Galería o archivos')}<input type="file" accept="image/*,application/pdf" hidden></label><div class="pp-prev small muted">${t('Ninguna foto elegida')}</div></div>`;
 // opts: { jobId, scan (escaneado por asignar), after(result) }
-async function receiptDialog({ jobId = null, scan = null } = {}) {
+async function receiptDialog({ jobId = null, scan = null, items = false } = {}) {
   const [st, jobs] = await Promise.all([receiptSettings(), scanJobs()]);
   const da = (scan && scan.data) || {};
   const canCompany = !!st.company, linesCache = {};
@@ -1965,7 +1983,7 @@ async function receiptDialog({ jobId = null, scan = null } = {}) {
     <h3 style="margin:.6rem 0 .3rem">${t('¿A dónde va?')}</h3>
     <div class="small muted" style="margin-bottom:.4rem">${t('Si el ticket trae cosas de varias obras o partidas, divídalo. Lo personal no se registra como gasto.')}</div>
     <div id="r_lines" class="rlines"></div>
-    <div class="row between wrap"><button type="button" class="sm" id="r_split">➗ ${t('Dividir el ticket')}</button><span id="r_rest" class="rest"></span></div>
+    <div class="row between wrap"><span class="row wrap"><button type="button" class="sm" id="r_split">➗ ${t('Dividir el ticket')}</button>${da.lines && da.lines.length > 1 ? `<button type="button" class="sm primary" id="r_items">📋 ${t('Dividir por artículo ({n})', { n: da.lines.length })}</button>` : ''}</span><span id="r_rest" class="rest"></span></div>
     <div class="dup" id="r_dup" hidden></div>
     <div class="foot"><button type="button" data-x>${t('Cancelar')}</button><button class="primary" type="submit" id="r_go">${t('Guardar ticket')}</button></div></form>`;
   const pick = $('.photo-pick', dlg); if (pick) bindPhotoPick(pick);
@@ -1975,7 +1993,57 @@ async function receiptDialog({ jobId = null, scan = null } = {}) {
   if (!state.taxAuto) $('#r_tax', dlg).value = $('#r_taxv', dlg).value;
   $('#r_split', dlg).onclick = () => { readLines(); const sum = state.lines.reduce((a, l) => a + (toCents(l.amount) || 0), 0), rest = Math.max(0, subtotal() - sum);
     state.lines.push({ dest: '', category: 'material', line_id: '', description: '', amount: rest ? (rest / 100).toFixed(2) : '' }); drawLines(); };
+  // v2.38: dividir por artículo — cada artículo del ticket (lo que leyó la AI) se manda a su obra y su partida (trade).
+  // Al aplicar, se juntan los que van al mismo lugar y quedan como renglones del ticket; el impuesto se reparte solo.
+  const ib = $('#r_items', dlg);
+  if (ib) ib.onclick = async () => {
+    readLines();
+    const items = da.lines.map((x, i) => ({ ...x, i, dest: (x._dest ?? state.lines[0].dest) || '', line_id: x._line ?? '', category: x._cat ?? (state.lines[0].category || 'material') }));
+    const d = document.createElement('dialog'); d.className = 'wide itemsplit';
+    const draw = async () => {
+      const rows = await Promise.all(items.map(async it => {
+        const kind = it.dest.startsWith('obra:') ? 'obra' : it.dest;
+        const jl = kind === 'obra' ? await getLines(Number(it.dest.slice(5))) : [];
+        return `<div class="isr" data-i="${it.i}"><div class="isr-t"><b>${esc(it.desc)}</b><span class="small muted">${it.qty !== 1 ? esc(String(it.qty)) + ' × ' : ''}${it.unit_cents != null ? fmt(it.unit_cents) : ''}</span><b class="num">${it.amount_cents != null ? fmt(it.amount_cents) : '—'}</b></div>
+          <div class="row wrap"><select data-k="dest">${destOpts(it.dest)}</select>${kind === 'obra' && jl.length ? `<select data-k="line_id"><option value="">${t('Partida / trade')}</option>${jl.map(x => `<option value="${x.id}" ${String(x.id) === String(it.line_id) ? 'selected' : ''}>${esc([x.code, x.trade].filter(Boolean).join(' '))}</option>`).join('')}</select>` : ''}
+          ${kind === 'obra' ? `<select data-k="category">${CATS().filter(c => c.key !== 'subcontratistas' && (BOSS() || c.key !== 'mano_obra')).map(c => `<option value="${c.key}" ${c.key === it.category ? 'selected' : ''}>${esc(L(c))}</option>`).join('')}</select>` : ''}</div></div>`;
+      }));
+      const sum = items.reduce((a, x) => a + (x.amount_cents || 0), 0), diff = subtotal() - sum;
+      d.innerHTML = `<h2>📋 ${t('Dividir por artículo')}</h2><p class="small muted">${t('Escoja a qué obra y partida (trade) va cada artículo. Los que van al mismo lugar se juntan en un renglón.')}</p>
+        <div class="row wrap small"><span>${t('Poner todos en')}:</span><select data-all>${destOpts('')}</select></div>
+        <div class="isrs">${rows.join('')}</div>
+        <p class="small ${diff ? 'neg' : ''}">${t('Suma de artículos')}: <b>${fmt(sum)}</b> · ${t('Subtotal del ticket')}: <b>${fmt(subtotal())}</b>${diff ? ' · ' + t('Diferencia de {m}: se agrega al renglón más grande. Revise contra la foto si es mucho.', { m: fmt(diff) }) : ' ✓'}</p>
+        <div class="foot"><button type="button" data-cx>${t('Cancelar')}</button><button type="button" class="primary" data-ok>${t('Aplicar')}</button></div>`;
+      $$('.isr', d).forEach(el => {
+        const it = items[Number(el.dataset.i)];
+        $('[data-k="dest"]', el).onchange = e => { it.dest = e.target.value; it.line_id = ''; it.category = it.dest === 'empresa' ? 'herramienta' : 'material'; draw(); };
+        const ls = $('[data-k="line_id"]', el); if (ls) ls.onchange = e => { it.line_id = e.target.value; };
+        const cs = $('[data-k="category"]', el); if (cs) cs.onchange = e => { it.category = e.target.value; };
+      });
+      $('[data-all]', d).onchange = e => { if (!e.target.value) return; items.forEach(it => { it.dest = e.target.value; it.line_id = ''; }); draw(); };
+      $('[data-cx]', d).onclick = () => { d.close(); d.remove(); };
+      $('[data-ok]', d).onclick = () => {
+        if (items.some(it => !it.dest)) { toast(t('Diga a dónde va cada artículo'), true); return; }
+        const groups = new Map();
+        for (const it of items) {
+          const k = `${it.dest}|${it.line_id || ''}|${it.dest.startsWith('obra:') ? it.category : ''}`;
+          if (!groups.has(k)) groups.set(k, { dest: it.dest, line_id: it.line_id || '', category: it.dest === 'empresa' ? 'herramienta' : it.category || 'material', names: [], cents: 0 });
+          const g = groups.get(k); g.names.push(it.desc); g.cents += it.amount_cents || 0;
+          da.lines[it.i]._dest = it.dest; da.lines[it.i]._line = it.line_id; da.lines[it.i]._cat = it.category;
+        }
+        let list = [...groups.values()].sort((a, b) => b.cents - a.cents);
+        // Un renglón no puede quedar en cero o negativo (p. ej. solo un descuento): se junta con el más grande.
+        while (list.length > 1 && list[list.length - 1].cents <= 0) { const g = list.pop(); list[0].cents += g.cents; list[0].names.push(...g.names); }
+        const rest = subtotal() - list.reduce((a, g) => a + g.cents, 0);
+        if (rest && list.length) list.sort((a, b) => b.cents - a.cents)[0].cents += rest;
+        state.lines = list.map(g => ({ dest: g.dest, line_id: g.line_id, category: g.category, description: g.names.join(', ').slice(0, 300), amount: (g.cents / 100).toFixed(2) }));
+        d.close(); d.remove(); drawLines();
+      };
+    };
+    document.body.appendChild(d); await draw(); d.showModal();
+  };
   await drawLines();
+  if (items && ib) setTimeout(() => ib.click(), 50);
   return new Promise(resolve => {
     const close = v => { dlg.close(); dlg.remove(); resolve(v); };
     $('[data-x]', dlg).onclick = () => close(null); dlg.addEventListener('cancel', e => { e.preventDefault(); close(null); });

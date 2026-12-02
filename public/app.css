@@ -1123,3 +1123,15 @@ dialog.vdlg { padding-top: max(1rem, env(safe-area-inset-top)); }
 #respaldos .restore { margin-top: 1rem; border-top: 1px solid rgba(0,0,0,.1); padding-top: .6rem; }
 #respaldos .restore summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .bk-list li { padding: .35rem 0; border-bottom: 1px solid rgba(0,0,0,.06); gap: .4rem; }
+
+/* v2.38: Me gusta este */
+.likelist { display: grid; gap: .5rem; }
+.likelist .selopt { text-align: left; min-height: 56px; }
+[data-like] { margin-top: .6rem; }
+
+/* v2.38: dividir el ticket por artículo */
+.itemsplit .isrs { display: grid; gap: .5rem; margin: .6rem 0; max-height: 55vh; overflow: auto; }
+.itemsplit .isr { border: 1px solid rgba(0,0,0,.12); border-radius: 10px; padding: .5rem .6rem; }
+.itemsplit .isr-t { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .35rem; }
+.itemsplit .isr-t b:first-child { flex: 1 1 160px; }
+.itemsplit .isr select { flex: 1 1 140px; min-width: 0; }

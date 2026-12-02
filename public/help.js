@@ -113,6 +113,7 @@ const HELP = [
       'Money → Reports → Profit split: year total per person, actual (completed jobs) and projected (active).']] },
   { id: 'expenses', roles: ['owner', 'pm', 'worker'], icon: '🧾', screens: ['#/gastos', '#/obra'],
     es: ['Gastos y escanear tickets', [
+      'Ticket con cosas de varios trades u obras: toque "📋 Dividir por artículo" y escoja la obra y la partida (trade) de cada artículo. La app los junta y reparte el impuesto.',
       'Botón verde "Escanear": tome foto del ticket (o varios) o suba un PDF.',
       'La app lee tienda, fecha, total e impuesto y lo pone en la obra correcta (por el código de obra, la dirección o el cliente) y en su partida cuando es clara.',
       'Si escanea desde adentro de una obra, se archiva en esa obra.',
@@ -127,6 +128,7 @@ const HELP = [
       'Dueños: Gastos → "Empresa (gasto general)" para herramienta, gasolina, seguros, oficina…; "Tickets" para revisar la semana contra la tarjeta; "Para la contadora (CSV)" baja obras y empresa del periodo, en inglés. "⚙ Impuesto" cambia el porcentaje.',
       'PM: los gastos arriba de su límite quedan esperando la autorización de un dueño.']],
     en: ['Expenses and scanning receipts', [
+      'Receipt with items for several trades or jobs: tap "📋 Split by item" and choose the job and line item (trade) for each item. The app combines them and splits the tax.',
       'Green "Scan" button: take a photo of the receipt (or several) or upload a PDF.',
       'The app reads store, date, total and tax and files it to the right job (by job code, address or client) and its line item when clear.',
       'If you scan from inside a job, it is filed to that job.',

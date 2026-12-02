@@ -2563,7 +2563,7 @@ async function scanResults(list, after) {
         <div class="field"><label>${t('Fecha')}</label><input data-k="date" type="date" value="${esc(da.date || today())}"></div>
         <div class="field"><label>${t('Dónde')}</label><input data-k="vendor" value="${esc(da.vendor || '')}"></div>
         <div class="field"><label>${t('Categoría')}</label><select data-k="category">${CATS().filter(c => BOSS() || c.key !== 'subcontratistas').map(c => `<option value="${c.key}" ${c.key === (da.category || 'material') ? 'selected' : ''}>${esc(L(c))}</option>`).join('')}</select></div></div>
-        <div class="row"><a class="btn sm" data-viewer data-mime="${esc(s.mime || '')}" href="/api/scans/${s.id}/file">🧾 ${t('Ver ticket')}</a><button type="button" class="sm" data-full>➗ ${t('Con número / dividir')}</button>${ME.role === 'worker' && s.why !== 'oficina' ? `<button type="button" class="sm" data-office>📨 ${t('Que lo termine la oficina')}</button>` : ''}<button type="button" class="sm danger" data-disc>${t('Descartar')}</button><button type="button" class="sm primary" data-save>✓ ${t('Guardar gasto')}</button></div></div>`;
+        <div class="row"><a class="btn sm" data-viewer data-mime="${esc(s.mime || '')}" href="/api/scans/${s.id}/file">🧾 ${t('Ver ticket')}</a><button type="button" class="sm" data-full>➗ ${t('Con número / dividir')}</button>${(s.data || {}).lines && s.data.lines.length > 1 && BOSS() ? `<button type="button" class="sm" data-items>📋 ${t('Dividir por artículo ({n})', { n: s.data.lines.length })}</button>` : ''}${ME.role === 'worker' && s.why !== 'oficina' ? `<button type="button" class="sm" data-office>📨 ${t('Que lo termine la oficina')}</button>` : ''}<button type="button" class="sm danger" data-disc>${t('Descartar')}</button><button type="button" class="sm primary" data-save>✓ ${t('Guardar gasto')}</button></div></div>`;
     }).join('')}<div class="foot"><button class="primary" type="submit">${t('Listo')}</button></div></form>`;
     $$('.scan[data-i]', d).forEach(el => {
       const i = Number(el.dataset.i), s = list[i];
@@ -2575,6 +2575,7 @@ async function scanResults(list, after) {
           toast(t('Gasto guardado')); render();
         } catch (e) { toast(e.message, true); }
       };
+      const itb = $('[data-items]', el); if (itb) itb.onclick = async () => { const r = await receiptDialog({ scan: s, items: true }); if (r && !r.pending) { list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: (s.data || {}).vendor, amount_cents: r.total_cents, date: (s.data || {}).date } }; render(); } };
       const fu = $('[data-full]', el); if (fu) fu.onclick = async () => { const r = await receiptDialog({ scan: s }); if (r && !r.pending) { list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: (s.data || {}).vendor, amount_cents: r.total_cents, date: (s.data || {}).date } }; render(); } };
       const of = $('[data-office]', el); if (of) of.onclick = async () => { try { list[i] = await api('POST', `/api/scans/${s.id}/office`); toast(t('Listo: la oficina lo termina.')); render(); } catch (e) { toast(e.message, true); } };
       const ds = $('[data-disc]', el); if (ds) ds.onclick = async () => { await act(() => api('POST', `/api/scans/${s.id}/discard`)); list[i] = { ...s, status: 'descartado' }; render(); };
