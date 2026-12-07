@@ -64,7 +64,37 @@ Toda la app: 264 pasan, 1 falla que **ya fallaba antes** (ver abajo).
 - **❤️ Me gusta este** (cliente): `GET /api/materials/:id/for-me` y `POST /api/materials/:id/like`. Lo manda a una selección pendiente de SU obra (queda "escogido"; la empresa aprueba como siempre) o solo avisa. No cambia lo aprobado; no toca obras de otros; subs no.
 - 2 pruebas nuevas.
 
+## También: horas y meses con el mouse (solo pantalla)
+- En computadora con mouse, los campos de hora, fecha+hora y mes se muestran como listas (hora / minutos / AM-PM; mes / año). El campo original sigue escondido con el mismo valor, así que nada más cambia. En pantallas touch se deja la rueda del teléfono.
+- Probado en el navegador: 7:00 AM → 07:00, 5:45 PM → 17:45, 15 dic 10:30 AM → 2026-12-15T10:30, marzo 2026 → 2026-03.
+
 ## Cosas que vi y no cambié
 1. La prueba "reporte diario del PM… calificación del cliente" falla desde hoy también en la 2.37.0: tiene la fecha 2026-11-30 escrita fija y ya pasó. Es de la prueba, no de la app.
 2. En la ventana de aprobar un invoice, "Forma de pago" y "Referencia" se ven aunque no esté marcado "Ya está pagado completo". Ya pasaba antes.
 3. Si la empresa tiene un solo dueño y él hace el invoice, nadie lo puede aprobar. Con Rob y Jack no pasa.
+
+## Agregado después: Ayuda y videos al día (misma versión 2.38.0, sin cambio de datos, permisos ni dinero)
+- **Ayuda (`public/help.js`)**, español e inglés:
+  - Tema nuevo "Moverse por la app: regresar, cerrar y poner la hora", para todos los papeles.
+  - Líneas nuevas en temas que ya existían:
+    - Gastos: modo escáner.
+    - Subs: "¿No está? Escriba otro".
+    - Calendario: "📌 Mi calendario".
+    - Materiales: la búsqueda que entiende faltas y "❤️ Me gusta este" para el cliente.
+  - Revisé que los nombres en inglés sean los mismos que salen en la app en inglés.
+- **Videos**: 13 escenas nuevas preparadas con pantallas reales, en español e inglés:
+  - Instalar: regresar y cerrar.
+  - Dueños: dividir por artículo, invoice a nombre de un sub, trade que no está, Mi calendario, respaldos y Probar la AI.
+  - PM: Mi calendario, dividir por artículo e invoice a nombre de un sub.
+  - Subs: modo escáner e invoice a su nombre.
+  - Clientes: Me gusta este.
+- **La voz nueva todavía no está.** La pide el guion `Guion_voz_v2.38_escenas_nuevas.md`: 26 audios, uno por escena, con las mismas voces que antes. Mientras no lleguen, los videos de la app no cambian.
+- **Cómo entran las voces nuevas:**
+  - `tut/splice238.py` corta la voz ya grabada en los silencios entre escenas (igual que `build_voz.py`) y mete cada audio nuevo en su lugar, con 1.5 s entre escenas.
+  - La narración vieja no se vuelve a grabar ni se le cambia una palabra. Solo se corta y se vuelve a pegar, igual que ya pasaba al mezclar la música.
+  - Lo probé completo con audios de prueba (un tono) en una carpeta aparte: las pantallas nuevas caen justo cuando entra su voz.
+- **Para la demo de las pantallas** puse un ticket inventado con 5 artículos (datos de prueba, solo en `datos-demo`).
+- `capture.js` ahora puede hacer dos clics seguidos y correr un paso antes de la foto. Solo es para grabar los videos; la app no cambia.
+- Pruebas: 264 de 265 pasan. Falla solo la misma prueba de la fecha fija (punto 1 de abajo).
+
+4. Si uno se sale de Inicio antes de que termine de cargar (por ejemplo, toca otra cosa muy rápido), sale un error en la consola ("Cannot set properties of null"). No hace nada malo porque la pantalla ya cambió, pero conviene que esa pantalla revise que sigue abierta antes de terminar. Ya pasaba antes; no lo cambié.

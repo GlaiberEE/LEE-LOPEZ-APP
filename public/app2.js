@@ -951,6 +951,12 @@ async function tabLines(box, d, { id, reload }) {
 const lineSelect = lines => `<select aria-label="${t('Partida')}"><option value="">${t('Elegir partida…')}</option>${lines.map(l => `<option value="${l.id}">${esc(l.code)} · ${esc(l.trade)}</option>`).join('')}</select>`;
 async function lineDialog(jobId, l, after) {
   l = l || {};
+  // v2.38.3: escoger aquí los subs de esta partida (marcar = queda en esta partida; desmarcar = se queda sin partida).
+  const [jd, jl] = await Promise.all([api('GET', `/api/jobs/${jobId}`).catch(() => null), api('GET', `/api/jobs/${jobId}/lines`).catch(() => null)]);
+  const subs = (jd && jd.subs) || [], codeOf = id => ((jl && jl.lines || []).find(x => x.id === id) || {}).code;
+  const subField = subs.length ? [{ name: 'subs_on', label: t('Subs de esta partida'), type: 'checks', value: subs.filter(s => l.id && s.line_id === l.id).map(s => String(s.id)),
+    options: subs.map(s => [String(s.id), s.name + (s.trade ? ` · ${s.trade}` : '') + (s.line_id && s.line_id !== l.id && codeOf(s.line_id) ? t(' · ahora en {x}', { x: codeOf(s.line_id) }) : '')]),
+    hint: t('Marque los subs que hacen este trade. Si un sub estaba en otra partida, se cambia a esta.') }] : [];
   const v = await formDialog({ title: l.id ? t('Editar partida {x}', { x: l.code }) : t('Nueva partida'), submit: t('Guardar'), fields: [
     { name: 'trade', label: t('Partida (lo que se vendió)'), required: true, value: l.trade, hint: t('Ej. PATIO COVER, ATTACHMENT, ELECTRICAL, OUTDOOR KITCHEN') },
     { name: 'code', label: t('Código'), value: l.code, hint: t('Si lo deja vacío, se pone solo (ej. PATIO-01)') },
@@ -960,8 +966,18 @@ async function lineDialog(jobId, l, after) {
     { name: 'status', label: t('Estado'), type: 'select', value: l.status || 'pendiente', options: [['pendiente', t('Pendiente')], ['activo', t('En proceso')], ['terminado', t('Terminado')]] },
     { name: 'pass_through', label: t('Pase directo: se le cobra al cliente lo que cueste de verdad (ej. sprinklers)'), type: 'check', value: !!l.pass_through },
     { name: 'description', label: t('Descripción'), type: 'textarea', value: l.description },
+    ...subField,
   ], extraButton: l.id ? { label: t('Borrar'), danger: true, onClick: () => api('DELETE', `/api/lines/${l.id}`) } : null,
-  onSubmit: v => l.id ? api('PUT', `/api/lines/${l.id}`, v) : api('POST', `/api/jobs/${jobId}/lines`, v) });
+  onSubmit: async ({ subs_on, ...v }) => {
+    const r = l.id ? await api('PUT', `/api/lines/${l.id}`, v) : await api('POST', `/api/jobs/${jobId}/lines`, v);
+    const lid = l.id || (r && r.id); if (!lid || !subs_on) return r;
+    const on = new Set(subs_on.map(Number));
+    for (const s of subs) {
+      if (on.has(s.id) && s.line_id !== lid) await api('PUT', `/api/subs/${s.id}/line`, { line_id: lid });
+      else if (!on.has(s.id) && s.line_id === lid) await api('PUT', `/api/subs/${s.id}/line`, { line_id: null });
+    }
+    return r;
+  } });
   if (v) after();
 }
 // Reparto de ganancia de la obra (solo dueños).
@@ -1435,8 +1451,38 @@ function segHeader(app, items, on) {
   app.replaceChildren(head, inner);
   return inner;
 }
+// v2.39: Inicio sencillo. Arriba solo lo urgente (cuántas cosas hay por revisar) y abajo los grupos de tareas.
+async function viewLauncher(app, group) {
+  const groups = menuGroups(), info = MENU_INFO();
+  if (group) {
+    const g = groups.find(x => x.k === group); if (!g) { location.hash = '#/'; return; }
+    app.innerHTML = `<h1 class="menu-title">${g.ic} ${esc(g.name)}</h1>
+      <div class="menu-list">${g.items.map(([h, l]) => `<a class="menu-item" href="${h}"><span class="mi-ic">${(info[h] || ['•'])[0]}</span><span class="mi-tx"><b>${esc(l)}</b>${info[h] ? `<span class="small muted">${esc(info[h][1])}</span>` : ''}</span><span class="mi-go">›</span></a>`).join('')}</div>`;
+    return;
+  }
+  const first = String(ME.name || '').split(' ')[0], hr = new Date().getHours();
+  const hello = hr < 12 ? t('Buenos días, {x}', { x: esc(first) }) : hr < 19 ? t('Buenas tardes, {x}', { x: esc(first) }) : t('Buenas noches, {x}', { x: esc(first) });
+  const n = ME.pending || 0, canScan = ME.role === 'accountant'; // dueño, PM y oficina ya tienen el botón verde flotante "Escanear"
+  app.innerHTML = `<h1 class="hello">${hello}</h1>
+    <div class="launch-top">
+      <a class="launch-alert ${n ? 'has' : ''}" href="#/panel"><span class="la-ic">${n ? '🔔' : '✅'}</span><span><b>${n ? t('{n} cosas por revisar', { n }) : t('Todo al día')}</b><span class="small">${esc(PANEL_LABEL())} ›</span></span></a>
+      ${canScan ? `<button type="button" class="launch-quick" data-scan>📷 <span>${t('Escanear ticket')}</span></button>` : ''}
+      ${BOSS() ? `<a class="launch-quick" href="#/hoy">📍 <span>${t('Hoy en las obras')}</span></a>` : ''}
+    </div>
+    <div class="launch-grid">${groups.map(g => `<a class="launch-tile" href="#/menu/${g.k}"><span class="lt-ic">${g.ic}</span><b>${esc(g.name)}</b></a>`).join('')}</div>
+    <label class="launch-pref small"><input type="checkbox" data-pref ${homePref() === 'panel' ? 'checked' : ''}> ${t('Al abrir la app, mostrar el panel completo en vez de este menú')}</label>`;
+  const sc = $('[data-scan]', app); if (sc) sc.onclick = () => scanFlow(null, () => viewLauncher(app, ''));
+  $('[data-pref]', app).onchange = e => { try { localStorage.setItem(HOME_PREF_KEY(), e.target.checked ? 'panel' : 'menu'); } catch { /* sin almacenamiento */ } toast(e.target.checked ? t('Al abrir verá el panel completo. El menú sigue en ▦ Menú.') : t('Al abrir verá este menú.')); };
+}
+// El panel de antes (todo el detalle), para cada papel.
+async function viewPanel(app) {
+  const menuLink = () => { const a = document.createElement('a'); a.className = 'btn sm panel-menu'; a.href = '#/menu'; a.textContent = '▦ ' + t('Menú'); return a; };
+  if (BOSS()) return viewHome(app, 'resumen');
+  if (ME.role === 'sales') { await viewSalesHome(app); app.prepend(menuLink()); return planTodayCard(app).catch(e => console.error(e)); }
+  await viewOffice(app); app.prepend(menuLink());
+}
 async function viewHome(app, tab) {
-  const inner = segHeader(app, [['#/', '📋 ' + t('Resumen'), 'resumen'], ['#/hoy', '📍 ' + t('Hoy en las obras'), 'hoy']], tab);
+  const inner = segHeader(app, [['#/menu', '▦ ' + t('Menú'), 'menu'], ['#/panel', '📋 ' + t('Resumen'), 'resumen'], ['#/hoy', '📍 ' + t('Hoy en las obras'), 'hoy']], tab);
   if (tab === 'hoy') return viewBoard(inner);
   await (ME.role === 'pm' ? viewPmHome(inner) : viewDashboard(inner));
   planTodayCard(inner).catch(e => console.error(e));
@@ -3302,3 +3348,56 @@ async function viewSubInvoice(app, jobId) {
     } catch (err) { toast(err.message, true); btn.disabled = false; }
   };
 }
+
+// ===== v2.38: horas, fechas con hora y meses que se escogen con el mouse =====
+// En computadora (mouse), los campos de hora/mes del navegador no se pueden mover con clics en todos los navegadores
+// (Safari y Firefox solo dejan escribir). Ahí se cambian por listas: hora, minutos, AM/PM; mes y año.
+// El campo original se queda escondido con el valor de siempre, así que el resto de la app no cambia.
+// En teléfonos y tabletas (pantalla touch) se deja la rueda del teléfono, que funciona bien.
+(() => {
+  const fine = () => window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const pad = n => String(n).padStart(2, '0');
+  const fire = inp => { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+  const lang = () => (typeof LANG !== 'undefined' && LANG === 'en' ? 'en-US' : 'es-MX');
+  function timeSelects(val, req, onch) {
+    const [h0, m0] = (val || '').split(':').map(Number); const has = Number.isFinite(h0);
+    const h12 = has ? ((h0 % 12) || 12) : '', ap = has ? (h0 >= 12 ? 'PM' : 'AM') : '';
+    const mins = new Set(Array.from({ length: 12 }, (_, i) => i * 5)); if (has && Number.isFinite(m0)) mins.add(m0);
+    const w = document.createElement('span'); w.className = 'tsel';
+    w.innerHTML = `<select data-h aria-label="${esc(t('Hora'))}">${req ? '' : '<option value="">--</option>'}${Array.from({ length: 12 }, (_, i) => i + 1).map(h => `<option ${h === h12 ? 'selected' : ''}>${h}</option>`).join('')}</select><b>:</b>`
+      + `<select data-m aria-label="${esc(t('Minutos'))}">${req ? '' : '<option value="">--</option>'}${[...mins].sort((a, b) => a - b).map(m => `<option value="${m}" ${has && m === m0 ? 'selected' : ''}>${pad(m)}</option>`).join('')}</select>`
+      + `<select data-ap aria-label="AM/PM">${req ? '' : '<option value="">--</option>'}<option ${ap === 'AM' ? 'selected' : ''}>AM</option><option ${ap === 'PM' ? 'selected' : ''}>PM</option></select>`;
+    const get = () => { const h = w.querySelector('[data-h]').value, m = w.querySelector('[data-m]').value, a = w.querySelector('[data-ap]').value; if (!h || m === '' || !a) return ''; let H = Number(h) % 12; if (a === 'PM') H += 12; return `${pad(H)}:${pad(Number(m))}`; };
+    w.addEventListener('change', e => { e.stopPropagation(); const v = get(); if (v || !req) onch(v); });
+    if (req && !has) setTimeout(() => onch(get()), 0);
+    return w;
+  }
+  function enhance(inp) {
+    if (inp.dataset.enh || !fine()) return; inp.dataset.enh = '1';
+    const req = inp.required; inp.required = false; if (req) inp.dataset.req = '1';
+    const kind = inp.type, holder = document.createElement('span'); holder.className = 'enh-' + kind;
+    const set = v => { if (inp.value !== v) { inp.value = v; fire(inp); } };
+    if (kind === 'time') holder.appendChild(timeSelects(inp.value, req, set));
+    else if (kind === 'datetime-local') {
+      const [d0, t0] = (inp.value || '').split('T');
+      const di = document.createElement('input'); di.type = 'date'; di.value = d0 || ''; di.style.width = 'auto';
+      let tv = (t0 || '').slice(0, 5);
+      const upd = () => set(di.value && tv ? `${di.value}T${tv}` : di.value ? `${di.value}T${tv || '09:00'}` : '');
+      di.addEventListener('change', e => { e.stopPropagation(); upd(); }); di.addEventListener('input', e => e.stopPropagation());
+      holder.append(di, timeSelects(tv || (req ? '09:00' : ''), req, v => { tv = v; upd(); }));
+    } else if (kind === 'month') {
+      const [y0, mo0] = (inp.value || '').split('-').map(Number), now = new Date(), maxY = inp.max ? Number(inp.max.slice(0, 4)) : now.getFullYear() + 1;
+      const ys = []; for (let y = Math.max(maxY, y0 || 0); y >= Math.min(now.getFullYear() - 6, y0 || 9999); y--) ys.push(y);
+      const fmtM = new Intl.DateTimeFormat(lang(), { month: 'long' });
+      holder.innerHTML = `<select data-mo aria-label="${esc(t('Mes'))}">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 === mo0 ? 'selected' : ''}>${esc(fmtM.format(new Date(2026, i, 15)))}</option>`).join('')}</select>`
+        + `<select data-y aria-label="${esc(t('Año'))}">${ys.map(y => `<option ${y === y0 ? 'selected' : ''}>${y}</option>`).join('')}</select>`;
+      holder.addEventListener('change', e => { e.stopPropagation(); const v = `${holder.querySelector('[data-y]').value}-${pad(holder.querySelector('[data-mo]').value)}`; set(inp.max && v > inp.max ? inp.max : v); });
+    } else return;
+    inp.style.display = 'none'; inp.after(holder);
+    // Si el formulario se limpia (p. ej. después de agregar), las listas también.
+    if (inp.form) inp.form.addEventListener('reset', () => setTimeout(() => { holder.querySelectorAll('select').forEach(sl => { sl.selectedIndex = 0; }); holder.querySelectorAll('input').forEach(x => { x.value = ''; }); }, 0));
+  }
+  const scan = root => { if (root.querySelectorAll) root.querySelectorAll('input[type=time]:not([data-enh]),input[type=datetime-local]:not([data-enh]),input[type=month]:not([data-enh])').forEach(enhance); };
+  const start = () => { scan(document); new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('input[type=time],input[type=datetime-local],input[type=month]')) enhance(n); scan(n); } }); }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

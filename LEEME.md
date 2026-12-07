@@ -51,6 +51,76 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.39.1: escanear sin gastar de más y detectar tickets repetidos
+
+- **Subs:** `POST /api/scans` revisa, antes de guardar la foto y de llamar a la AI, que el sub esté en al menos una obra activa (por tarea o como sub; no cuentan terminadas ni canceladas). Si escoge obra, tiene que ser una de las suyas activas. Si no cumple, sale el error 403 y no se gasta nada. En la pantalla del sub, "Foto del ticket" ya no ofrece obras terminadas.
+- **La misma foto:** si los mismos bytes ya se leyeron antes, se usa esa lectura y no se llama a la AI. Sale "⚠️ Posible ticket repetido".
+- **El mismo ticket sin guardar:** si otra foto del mismo ticket ya está escaneada y sin guardar (mismo número de ticket y tienda, o mismo total, fecha y tienda), se avisa en la que llegó después.
+- **Al guardar:** `POST /api/scans/:id/file` vuelve a revisar si ya está registrado o escaneado. Si parece repetido responde 409, y la pantalla pregunta "Sí, es otro ticket: guardar" (`confirm_duplicate`). Al dividir por trades se usa la misma regla de siempre de `/api/receipts`.
+
+## Nuevo en v2.39.0: Inicio sencillo, por grupos
+
+- **Qué cambia al abrir:** dueños, PMs, vendedores y oficina ven un menú con 6 grupos en botones grandes. Arriba solo sale "🔔 N cosas por revisar" (o "✅ Todo al día") y, para dueños y PMs, "📍 Hoy en las obras".
+- **Dentro de cada grupo:** al tocar un grupo (`#/menu/<grupo>`) salen sus opciones, cada una con una línea que explica qué es.
+- **El panel de antes:** ahora está en `#/panel` (Resumen y Hoy en las obras para dueños y PMs, Mi día para vendedores, Oficina o Contabilidad). Tiene "▦ Menú" para regresar.
+  - Quien prefiera abrir directo en el panel marca la casilla de abajo del menú. Se guarda en ese aparato (`localStorage`).
+- **Cómo se arman los grupos:** salen de las mismas opciones del menú de antes, que ya vienen filtradas por papel, permisos y módulos. Nadie ve una opción nueva y no se pierde ninguna. Lo que no tiene grupo cae en "Otros".
+- **También agrupados:** "Más" en el teléfono y el menú de la izquierda en la computadora.
+- **Sin cambios:**
+  - Subs y clientes: su pantalla ya era sencilla.
+  - Servidor, base de datos y permisos.
+- **Videos:** las escenas de Inicio que ya están grabadas muestran la pantalla de antes. Se pueden agregar al guion de Grok pendiente.
+
+## Nuevo en v2.38.6: la partida en cada gasto
+
+- **Pestaña Gastos:** cada gasto muestra **🔧 su partida** o "Sin partida". Solo lo ven dueños y PMs.
+- **Editar gasto / Nuevo gasto:** tienen el campo **"Partida / trade"**. Usa el mismo `PUT /api/expenses/:id/line` de siempre, que valida que la partida sea de esa obra.
+- **Pagos a subs:** no tienen ese campo. Siguen la partida del sub, que se cambia en Subcontratistas.
+- **iPhone:** la fecha de los formularios ya no se sale por la derecha.
+
+## Nuevo en v2.38.5: artículos del ticket con su trade, sin abrir otra ventana
+
+- En **Tickets escaneados**, si el ticket trae 2 o más artículos, la tarjeta los muestra ya separados (solo dueños y PMs), cada uno con su lista **"Partida / trade"**. Por omisión dice "= la partida de arriba".
+- Si todos quedan en la misma partida, se guarda como antes: un solo gasto.
+- Si alguno va a otro trade, al tocar **✓ Guardar gasto** se manda como ticket dividido (`POST /api/receipts`, el mismo de "Dividir"): un gasto por trade. Lo que no cuadra contra el subtotal se suma al trade más grande, y el impuesto se reparte.
+- Para mandar artículos a otra obra, a la empresa o a lo personal, sigue estando **📋 Dividir por artículo**.
+- Solo cambió la pantalla. El servidor, la base de datos y los permisos están igual.
+
+## Nuevo en v2.38.4: el sub escoge de qué trade es su invoice
+
+- Un sub puede estar en la misma obra varias veces, una por trade (Subcontratistas → + Agregar, cada uno con su monto y su partida).
+- Cuando ese sub manda un estimado o invoice, la app le pregunta **"¿De qué trade es?"** (solo si tiene dos o más en esa obra). Sin escoger no se manda. Solo puede escoger sus propios trades, y no se ve dinero.
+- El dueño lo ve como **"🔧 Para el trade: OK-01 · Carpintería"**. Al aprobarlo, el gasto y lo acordado van a ese trade y a su partida. Antes se iban siempre al primero.
+- Un sub con un solo trade en la obra sigue igual que antes. Un invoice que viene de un estimado ya aceptado toma el trade del estimado.
+- Servidor: `GET /api/docs/trades?job=` (solo el sub, sin dinero). `POST`/`PUT /api/docs` aceptan `sub_id` y validan que sea del sub y de esa obra. No cambió la base de datos (`sub_docs.sub_id` ya existía).
+
+## Nuevo en v2.38.3: poner cada sub en su trade más rápido
+
+- **Desde la partida:** en Partidas toque ✎ y marque los subs en **"Subs de esta partida"**. Si un sub estaba en otra partida, se cambia a esta (lo que ya se le pagó se mueve con él, como siempre); si lo desmarca, queda en "Sin partida".
+- **Desde el sub:** al agregar o editar un sub (pestaña Subcontratistas) está **"Partida / trade"**. Antes, una vez puesto en una partida ya no se podía cambiar.
+- Solo cambia la pantalla: usa el mismo `PUT /api/subs/:id/line` de siempre (solo dueños y PMs; la partida tiene que ser de la misma obra).
+
+## Nuevo en v2.38.2: títulos de las partidas alineados
+
+- En la pestaña **Partidas (Line items)** los títulos no quedaban sobre su columna. La causa era una regla vieja de estilo (`.lines`, para los renglones de los invoices) que también le tocaba a la tabla de partidas y la volvía flexible. Ahora la tabla se dibuja como tabla y cada título queda arriba de su información. Solo cambió `public/app.css`.
+
+## Nuevo en v2.38.1: escoger el trade sin dividir el ticket
+
+- En **Tickets escaneados**, la tarjeta de cada ticket tiene ahora **"Partida / trade"** debajo de la obra (solo dueños y PMs; los subs no ven partidas). Si todo el ticket va a un solo trade, se escoge ahí y se toca **✓ Guardar gasto**.
+- La lista se llena con las partidas de la obra escogida y cambia si se cambia la obra. Si no se escoge nada, la app sugiere la partida como antes.
+- El servidor ya aceptaba la partida y solo la usa si es de la misma obra; no cambió nada del servidor ni de la base de datos.
+
+## Nuevo en v2.38.0: Ayuda y videos al día
+
+- **Ayuda:** todo lo de la 2.38 tiene su explicación en la Ayuda (español e inglés): tema nuevo "Moverse por la app" (‹ para regresar, ✕ Cerrar, horas con listas en la computadora), modo escáner en Gastos, "¿No está? Escriba otro" en Subs, "📌 Mi calendario" en Calendario, y "❤️ Me gusta este" y la búsqueda con faltas en Materiales.
+- **Videos:** 13 escenas nuevas ya preparadas (pantallas reales, español e inglés): invoice a nombre de un sub, dividir por artículo, trade nuevo, Mi calendario, respaldos, Probar la AI, regresar y cerrar, modo escáner, invoice a su nombre (subs) y Me gusta este (clientes). Falta la voz: el guion para Grok es `Guion_voz_v2.38_escenas_nuevas.md` (26 audios cortos, uno por escena). Cuando lleguen, se meten entre las escenas ya grabadas sin volver a grabar nada (`tut/splice238.py` y luego `tut/build_voz.py`). Mientras tanto los videos de la app siguen siendo los de la 2.37.
+
+## Nuevo en v2.38.0: horas y meses con el mouse
+
+- En computadora, los campos de **hora** (entrada/salida, citas, hora del resumen, Mi plan) salen como tres listas: **hora, minutos (de 5 en 5) y AM/PM**. Los de **mes** salen como mes y año.
+- En teléfonos y tabletas se deja la rueda del teléfono.
+- Las fechas siguen con el calendario del navegador (el iconito 📅), que sí funciona con el mouse.
+
 ## Nuevo en v2.38.0: dividir el ticket por artículo
 
 - En el ticket escaneado (dueños y PMs): **📋 Dividir por artículo (N)**, o dentro de "Con número / dividir".

@@ -573,7 +573,8 @@ body.locked #nav, body.locked #tabbar, body.locked #topbar, body.locked #fab { d
 body[data-company="jkl"] #nav { background: #12263f; }
 body[data-company="jkl"] #topbar { background: #12263f; }
 .login .wordmark { color: #181818; text-align: center; font-size: 2rem; margin: .5rem 0 1rem; }
-table.lines td { vertical-align: top; } table.lines .ldesc { max-width: 22rem; }
+table.lines { display: table; width: 100%; } /* v2.38.2: la regla .lines (renglones de invoice) la volvía flex y los títulos no quedaban sobre su columna */
+table.lines td { vertical-align: top; } table.lines td:first-child, table.lines th { white-space: nowrap; } table.lines .ldesc { max-width: 22rem; }
 tr.lowrow td { background: #fdf0ef; } tr.total td { border-top: 2px solid var(--line); background: #f7f7f3; }
 .lowm b { color: var(--red); }
 .assign { display: flex; gap: .6rem; align-items: center; border-top: 1px solid var(--line); padding: .5rem 0; flex-wrap: wrap; }
@@ -1135,3 +1136,51 @@ dialog.vdlg { padding-top: max(1rem, env(safe-area-inset-top)); }
 .itemsplit .isr-t { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .35rem; }
 .itemsplit .isr-t b:first-child { flex: 1 1 160px; }
 .itemsplit .isr select { flex: 1 1 140px; min-width: 0; }
+
+/* v2.38: hora / mes con listas en computadora */
+.tsel, .enh-month, .enh-datetime-local { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.tsel select, .enh-month select { width: auto !important; min-width: 4.2em; }
+.tsel b { font-weight: 700; }
+.enh-datetime-local input[type=date] { width: auto; }
+
+/* v2.38.5: artículos del ticket con su trade, en la tarjeta del ticket escaneado */
+.iitems { display: flex; flex-direction: column; gap: .4rem; }
+.iit { border: 1px solid rgba(0,0,0,.12); border-radius: 10px; padding: .45rem .6rem; background: #fff; }
+.iit-t { display: flex; gap: .5rem; align-items: baseline; justify-content: space-between; margin-bottom: .3rem; }
+.iit-t span:first-child { flex: 1 1 auto; min-width: 0; }
+.iit select { width: 100%; min-height: 40px; }
+
+/* v2.38.6: en iPhone la fecha con valor se salía del formulario por la derecha */
+dialog .field > input[type=date], dialog .field > input[type=month], dialog .field > input[type=time] { display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; -webkit-appearance: none; appearance: none; text-align: left; }
+dialog .field > input[type=date]::-webkit-date-and-time-value, dialog .field > input[type=time]::-webkit-date-and-time-value { text-align: left; }
+.exp-line { margin-top: .15rem; }
+
+/* v2.39: Inicio sencillo por grupos */
+.launch-top { display: flex; flex-wrap: wrap; gap: .6rem; margin: .2rem 0 1rem; }
+.launch-alert { flex: 1 1 240px; display: flex; gap: .7rem; align-items: center; padding: .8rem 1rem; border-radius: 16px; background: var(--card); border: 2px solid var(--line); color: var(--charcoal); text-decoration: none; }
+.launch-alert.has { border-color: #F2B84B; background: #FFF7E6; }
+.launch-alert .la-ic { font-size: 1.7rem; }
+.launch-alert b { display: block; font-size: 1.08rem; }
+.launch-quick { flex: 1 1 160px; justify-content: center; display: inline-flex; align-items: center; gap: .45rem; padding: .7rem 1rem; border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--charcoal); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; min-height: 56px; }
+.launch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
+@media (max-width: 760px) { .launch-grid { grid-template-columns: repeat(2, 1fr); } }
+.launch-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .45rem; padding: 1rem .7rem; min-height: 118px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); color: var(--charcoal); text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.launch-tile:hover { border-color: var(--lime); }
+.launch-tile:active { transform: scale(.98); }
+.launch-tile .lt-ic { font-size: 2.3rem; line-height: 1; }
+.launch-tile b { font-size: 1.1rem; }
+.launch-tile .small { line-height: 1.3; }
+.launch-pref { display: flex; gap: .5rem; align-items: center; margin: 1.4rem 0 5.5rem; color: var(--muted, #666); }
+.menu-title { margin: .2rem 0 .8rem; }
+.menu-list { display: flex; flex-direction: column; gap: .5rem; }
+.menu-item { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; border-radius: 14px; background: var(--card); border: 2px solid var(--line); color: var(--charcoal); text-decoration: none; min-height: 64px; }
+.menu-item:hover { border-color: var(--lime); }
+.menu-item .mi-ic { font-size: 1.6rem; width: 2rem; text-align: center; }
+.menu-item .mi-tx { flex: 1; display: flex; flex-direction: column; }
+.menu-item .mi-go { font-size: 1.6rem; color: var(--muted, #999); }
+.sheet-h { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #777); padding: .8rem .4rem .2rem; }
+.panel-menu { margin-bottom: .6rem; }
+.launch-pref input { width: auto; min-height: 0; height: 1.2rem; flex: 0 0 auto; margin: 0; }
+#nav .nav-h { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .55; padding: .9rem .75rem .2rem; }
+#nav .nav-g a { padding-top: .4rem; padding-bottom: .4rem; }
+.dupwarn { background: #FFF1E0; border: 1px solid #F2B84B; border-radius: 10px; padding: .5rem .7rem; }

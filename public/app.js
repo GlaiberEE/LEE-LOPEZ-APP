@@ -480,6 +480,41 @@ const NAV = () => {
 // v2.38: quién puede hacer invoices a nombre de un sub (el servidor lo vuelve a revisar).
 const SUBINV = () => !!ME && !ME.is_agent && ['owner', 'pm', 'sales', 'admin'].includes(ME.role);
 const NAV2 = () => [...(SUBINV() ? [['#/invoice-sub', '🧾 ' + t('Invoice a nombre de un sub')]] : []), ...(ME.role !== 'client' && ME.role !== 'accountant' ? [['#/resumen', '☀️ ' + t('Resumen de hoy')]] : []), ...(['owner', 'pm'].includes(ME.role) ? [['#/inventario', t('Inventario')], ['#/documentos', t('Documentos')]] : []), ...(ME.role === 'owner' ? [['#/opiniones', t('Opiniones de clientes')], ['#/listas', t('Categorías y listas')], ['#/cierre', t('Cierre de mes')], ['#/historial', t('Historial')]] : []), ...(['owner', 'pm', 'sales'].includes(ME.role) ? [['#/inspecciones', t('Inspecciones de la ciudad')]] : []), ['#/cuenta', t('Mi cuenta')]];
+// v2.39: el menú agrupado por tema. Se arma con las mismas opciones de NAV() y NAV2() (ya filtradas por papel y permisos),
+// así nadie ve una opción nueva y no se pierde ninguna: lo que no tiene grupo cae en "Otros".
+const LAUNCH = () => !!ME && ['owner', 'pm', 'admin', 'accountant', 'sales'].includes(ME.role);
+const MENU_GROUPS = () => [
+  ['obras', '🏗️', t('Obras'), ['#/obras', '#/fila', '#/calendario', '#/plan', '#/casos', '#/inspecciones', '#/resumen']],
+  ['dinero', '💵', t('Dinero'), ['#/gastos', '#/dinero', '#/invoice-sub', '#/cierre']],
+  ['clientes', '🤝', t('Ventas y clientes'), ['#/ventas', '#/ventas/clientes', '#/ventas/agenda', '#/textos', '#/opiniones']],
+  ['equipo', '👷', t('Equipo'), ['#/equipo', '#/horas', '#/pm']],
+  ['papeles', '📦', t('Materiales y papeles'), ['#/materiales', '#/inventario', '#/documentos']],
+  ['ajustes', '⚙️', t('Ajustes'), ['#/cuenta', '#/listas', '#/historial', '#/ayuda']],
+];
+const MENU_INFO = () => ({
+  '#/obras': ['🏗️', t('Ver y abrir cada obra')], '#/fila': ['⏳', t('Obras vendidas que esperan empezar')], '#/calendario': ['📅', t('Tareas por día, semana o mes')],
+  '#/plan': ['🎯', t('Sus pendientes y metas')], '#/casos': ['🛠️', t('Garantías y problemas abiertos')], '#/inspecciones': ['🏛️', t('Inspecciones de la ciudad')],
+  '#/resumen': ['☀️', t('Lo más importante del día en una página')], '#/gastos': ['🧾', t('Tickets y gastos')], '#/dinero': ['📊', t('Cuentas, cobros, reportes y proyecciones')],
+  '#/invoice-sub': ['🧾', t('Cuando el sub no puede mandarlo')], '#/cierre': ['📆', t('Revisar y cerrar el mes')], '#/ventas': ['🤝', t('Clientes, estimados y agenda')],
+  '#/ventas/clientes': ['🤝', t('Clientes y estimados')], '#/ventas/agenda': ['📅', t('Citas con clientes')], '#/textos': ['💬', t('Mensajes con clientes')],
+  '#/opiniones': ['⭐', t('Lo que dicen los clientes')], '#/equipo': ['👥', t('Usuarios, permisos y subs')], '#/horas': ['⏱️', t('Horas, tiempo extra y nómina')],
+  '#/pm': ['🧑‍💼', t('Límites y reportes de los PM')], '#/materiales': ['🎨', t('Catálogo con fotos de terminados')], '#/inventario': ['📦', t('Herramienta y material guardado')],
+  '#/documentos': ['📁', t('Seguros, licencias y papeles')], '#/cuenta': ['👤', t('Contraseña, empresa y respaldos')], '#/listas': ['🗂️', t('Trades, categorías y opciones')],
+  '#/historial': ['🕘', t('Quién cambió qué')], '#/ayuda': ['❓', t('Guías y videos')],
+});
+// Lo que abre "el panel" (la pantalla de inicio de antes, con todo el detalle).
+const PANEL_LABEL = () => ME.role === 'sales' ? t('Mi día') : ME.role === 'admin' ? t('Oficina') : ME.role === 'accountant' ? t('Contabilidad') : t('Panel de hoy');
+const HOME_PREF_KEY = () => 'ee_home_' + (ME ? ME.id : '');
+const homePref = () => { try { return localStorage.getItem(HOME_PREF_KEY()) || 'menu'; } catch { return 'menu'; } };
+function menuGroups() {
+  const seen = new Set(), items = [...NAV()[ME.role], ...NAV2(), ['#/ayuda', t('Ayuda')]]
+    .filter(([h]) => h !== '#/' && !seen.has(h) && seen.add(h)).map(([h, l]) => [h, String(l).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '')]);
+  const used = new Set();
+  const groups = MENU_GROUPS().map(([k, ic, name, hrefs]) => ({ k, ic, name, items: hrefs.map(h => items.find(x => x[0] === h)).filter(Boolean).map(x => (used.add(x[0]), x)) }));
+  const rest = items.filter(x => !used.has(x[0]));
+  if (rest.length) groups.push({ k: 'otros', ic: '➕', name: t('Otros'), items: rest });
+  return groups.filter(g => g.items.length);
+}
 // Pestañas de la barra de abajo en el teléfono (como una app).
 const TABS_MOBILE = () => {
   const sells = (ME.tools || []).includes('ventas');
@@ -499,9 +534,14 @@ function renderNav() {
   document.body.classList.toggle('signed-in', !!ME);
   if (!ME) { nav.hidden = true; top.hidden = true; tab.hidden = true; renderFab(); return; }
   nav.hidden = false; top.hidden = false; tab.hidden = false;
+  // v2.39: en la computadora el menú de la izquierda también va por grupos (los mismos del Inicio).
+  const homeA = ([h, l]) => `<a href="${h}">${esc(l)}${h === '#/' && ME.pending ? ` <span class="badge b-late">${ME.pending}</span>` : ''}</a>`;
+  const navBody = LAUNCH()
+    ? `${homeA(NAV()[ME.role].find(x => x[0] === '#/') || ['#/', t('Inicio')])}${menuGroups().map(g => `<div class="nav-g"><div class="nav-h">${g.ic} ${esc(g.name)}</div>${g.items.map(([h, l]) => `<a href="${h}" ${h === '#/ayuda' ? 'data-help class="helplink"' : ''}>${esc(l)}</a>`).join('')}</div>`).join('')}`
+    : `${NAV()[ME.role].map(homeA).join('')}
+    <div class="nav2">${NAV2().map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="#/ayuda" data-help class="helplink">❓ ${LANG === 'en' ? 'Help' : 'Ayuda'}</a></div>`;
   nav.innerHTML = `${brandHtml('logo')}${companySwitcher()}
-    ${NAV()[ME.role].map(([h, l]) => `<a href="${h}">${esc(l)}${h === '#/' && ME.pending ? ` <span class="badge b-late">${ME.pending}</span>` : ''}</a>`).join('')}
-    <div class="nav2">${NAV2().map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="#/ayuda" data-help class="helplink">❓ ${LANG === 'en' ? 'Help' : 'Ayuda'}</a></div>
+    ${navBody}
     <div class="who">${langButton()}<div style="margin-top:.75rem">${esc(ME.name)}</div><button class="sm" id="logout">${t('Cerrar sesión')}</button><div class="appver" title="${t('Versión de la app')}">v${esc(window.APP_VERSION || '')}</div></div>`;
   top.innerHTML = `<button type="button" class="backbtn" data-back hidden aria-label="${t('Atrás')}">‹</button>${brandHtml('')}${companySwitcher(true)}<span style="flex:1"></span><a href="#/ayuda" data-help class="helpbtn" aria-label="${LANG === 'en' ? 'Help' : 'Ayuda'}">?</a>${langButton()}`;
   // Ayuda: abre los temas de la pantalla donde está.
@@ -523,14 +563,14 @@ function markNav() {
   document.body.classList.toggle('on-summary', /^#\/obra\/\d+\/resumen/.test(h));
   const under = (x, base) => x === base || x.startsWith(base + '/');
   const isOn = href => href === h || (href !== '#/' && href !== 'more' && under(h, href)) || (href === '#/obras' && (h.startsWith('#/obra/') || h.startsWith('#/plantillas')))
-    || (href === '#/plan' && h.startsWith('#/plan')) || (href === '#/' && under(h, '#/hoy')) || (href === '#/dinero' && ['#/cuentas', '#/reportes', '#/proyecciones'].some(b => under(h, b)))
+    || (href === '#/plan' && h.startsWith('#/plan')) || (href === '#/' && (under(h, '#/hoy') || under(h, '#/menu') || under(h, '#/panel'))) || (href === '#/dinero' && ['#/cuentas', '#/reportes', '#/proyecciones'].some(b => under(h, b)))
     || (href === 'more' && ['#/equipo', '#/cuenta', '#/casos', '#/horas', '#/dinero', '#/cuentas', '#/proyecciones', '#/reportes', '#/historial', '#/pm', '#/materiales', '#/calendario', '#/gastos', '#/textos'].some(b => under(h, b)) && !$(`#tabbar [data-tab="${h}"]`))
     || (href === '#/ventas' && h.startsWith('#/ventas/'));
   $$('#nav a').forEach(a => a.classList.toggle('on', isOn(a.getAttribute('href'))));
   $$('#tabbar [data-tab]').forEach(a => a.classList.toggle('on', isOn(a.dataset.tab)));
   // v2.38: en las pantallas que no son una pestaña de abajo, sale "‹" para regresar.
   const bb = $('#topbar [data-back]');
-  if (bb && ME) bb.hidden = TABS_MOBILE()[ME.role].some(([x]) => x === h) || h === '#/' || h === '#';
+  if (bb && ME) bb.hidden = TABS_MOBILE()[ME.role].some(([x]) => x === h) || h === '#/' || h === '#' || h === '#/menu';
 }
 // v2.38: agregar una opción nueva a una lista (p. ej. un trade) desde el mismo formulario; queda marcada.
 document.addEventListener('click', async e => {
@@ -559,8 +599,11 @@ function moreSheet() {
   const d = document.createElement('dialog'); d.className = 'sheet';
   const tabs = new Set(TABS_MOBILE()[ME.role].map(x => x[0]));
   const IC = { '#/equipo': 'team', '#/cuenta': 'user', '#/calendario': 'cal', '#/horas': 'cal', '#/hoy': 'cal', '#/pm': 'team', '#/ventas': 'team', '#/materiales': 'jobs', '#/casos': 'jobs', '#/historial': 'jobs', '#/obras': 'jobs' };
+  // v2.39: agrupado por tema, con títulos chicos, para no ver una lista larga.
+  const flat = [...NAV()[ME.role], ...NAV2()].filter(([h]) => !tabs.has(h) && h !== '#/');
+  const grouped = LAUNCH() ? menuGroups().map(g => ({ ...g, items: g.items.filter(([h]) => flat.some(x => x[0] === h)) })).filter(g => g.items.length) : [{ name: '', items: flat }];
   d.innerHTML = `<div class="grab"></div><div class="sheet-list">
-    ${[...NAV()[ME.role], ...NAV2()].filter(([h]) => !tabs.has(h) && h !== '#/').map(([h, l]) => `<a href="${h}">${svg(IC[h] || 'money')}<span>${esc(l)}</span></a>`).join('')}
+    ${grouped.map(g => `${g.name ? `<div class="sheet-h">${g.ic} ${esc(g.name)}</div>` : ''}${g.items.map(([h, l]) => `<a href="${h}">${svg(IC[h] || 'money')}<span>${esc(l)}</span></a>`).join('')}`).join('')}
     <button data-l>${langButton().replace(/<\/?button[^>]*>/g, '')}<span>${t('Idioma')}</span></button>
     <button data-out>${svg('logout')}<span>${t('Cerrar sesión')}</span></button></div>`;
   document.body.appendChild(d);
@@ -672,6 +715,10 @@ async function route() {
     }
     if (parts[0] === 'ayuda') return await viewHelp(app, decodeURIComponent(parts.slice(1).join('/')));
     if (parts[0] === 'invoice-sub' && SUBINV()) return await viewSubInvoice(app, Number(parts[1]) || 0);
+    // v2.39: Inicio sencillo (grupos). El panel con todo el detalle queda en #/panel (o al abrir, si así lo escogió).
+    if (LAUNCH() && parts[0] === 'menu') return await viewLauncher(app, parts[1] || '');
+    if (LAUNCH() && !parts[0] && homePref() !== 'panel') return await viewLauncher(app, '');
+    if (LAUNCH() && (parts[0] === 'panel' || !parts[0])) return await viewPanel(app);
     if (ME.role === 'sales') { await viewSalesHome(app); return planTodayCard(app).catch(e => console.error(e)); }
     if (parts[0] === 'documentos' && ['owner', 'pm', 'admin', 'accountant'].includes(ME.role)) return await viewCompanyDocs(app);
     if (parts[0] === 'inventario' && ['owner', 'pm', 'admin', 'accountant'].includes(ME.role)) return await viewInventory(app);
@@ -1165,12 +1212,14 @@ function tabTasks(box, d, { id, workers, assignable, reload }) {
   bindPhotoViews(box);
 }
 
-function expenseFields(d, e = {}) {
+function expenseFields(d, e = {}, lines = []) {
   return [
     { name: 'date', label: t('Fecha'), type: 'date', required: true, value: e.date || today() },
     { name: 'amount_cents', label: t('Monto ($)'), type: 'money', required: true, value: centsToInput(e.amount_cents) },
     { name: 'category', label: t('Categoría'), type: 'select', value: e.category || 'material', options: CATS(e.category).filter(c => c.key !== 'subcontratistas' || !d.subs.length).map(c => [c.key, L(c)]),
       hint: d.subs.length ? t('Pagos a subcontratistas: regístrelos en la pestaña Subcontratistas') : '' },
+    // v2.38.6: la partida (trade) del gasto. Un pago a un sub va con la partida del sub (se cambia en Subcontratistas).
+    ...(lines.length && !e.sub_id ? [{ name: 'line_id', label: t('Partida / trade'), type: 'select', value: e.line_id ?? '', options: [['', t('— sin partida —')], ...lines.map(l => [l.id, `${l.code} · ${l.trade}`])] }] : []),
     { name: 'description', label: t('Qué se compró'), required: true, value: e.description },
     { name: 'vendor', label: t('Dónde / a quién'), value: e.vendor, hint: t('Home Depot, Lowe’s, ciudad…') },
     { name: 'ticket', label: t('Número de ticket'), value: e.ticket || '', hint: t('Con el número, la app no deja registrar el mismo ticket dos veces') },
@@ -1197,12 +1246,20 @@ function tabExpenses(box, d, { id, reload }) {
   $$('[data-grp]', box).forEach(b => { b.onclick = () => { tabExpenses.g = b.dataset.grp; tabExpenses(box, d, { id, reload }); }; });
   $('#scanj').onclick = () => scanFlow(id, reload);
   $('#rcpj').onclick = async () => { if (await receiptDialog({ jobId: id })) reload(); };
-  $('#ae').onclick = async () => { if (await formDialog({ title: t('Nuevo gasto'), fields: expenseFields(d), onSubmit: v => api('POST', `/api/jobs/${id}/expenses`, v) })) { toast(t('Gasto guardado')); reload(); } };
+  const getLines = async () => BOSS() ? ((await api('GET', `/api/jobs/${id}/lines`).catch(() => null)) || {}).lines || [] : [];
+  // La partida de cada gasto se ve en la lista (se llena cuando llegan las partidas).
+  getLines().then(ls => { if (!ls.length) return; $$('tr[data-id]', box).forEach(tr => { const e = d.expenses.find(x => x.id === Number(tr.dataset.id)), l = e && ls.find(x => x.id === e.line_id); const w = $('td.what', tr);
+    if (w && !$('.exp-line', w)) w.insertAdjacentHTML('beforeend', l ? `<div class="small exp-line">🔧 ${esc(l.code)} · ${esc(l.trade)}</div>` : `<div class="small exp-line muted">${t('Sin partida')}</div>`); }); });
+  $('#ae').onclick = async () => { const lines = await getLines(); if (await formDialog({ title: t('Nuevo gasto'), fields: expenseFields(d, {}, lines), onSubmit: async ({ line_id, ...v }) => { const r = await api('POST', `/api/jobs/${id}/expenses`, v); if (r && r.id && line_id) await api('PUT', `/api/expenses/${r.id}/line`, { line_id: Number(line_id) }); return r; } })) { toast(t('Gasto guardado')); reload(); } };
   $$('tr[data-id]', box).forEach(tr => {
     const e = d.expenses.find(x => x.id === Number(tr.dataset.id));
     $('[data-ed]', tr).onclick = async () => {
-      const fields = expenseFields(d, e).map(f => f.name === 'category' && e.sub_id ? { ...f, type: 'select', options: [['subcontratistas', catLabel('subcontratistas')]] } : f);
-      if (await formDialog({ title: t('Editar gasto'), fields, onSubmit: v => api('PUT', `/api/expenses/${e.id}`, { ...v, sub_id: e.sub_id, receipt: v.receipt || undefined, _expect: { amount_cents: e.amount_cents, date: e.date } }) })) reload();
+      const lines = await getLines();
+      const fields = expenseFields(d, e, lines).map(f => f.name === 'category' && e.sub_id ? { ...f, type: 'select', options: [['subcontratistas', catLabel('subcontratistas')]] } : f);
+      if (await formDialog({ title: t('Editar gasto'), fields, onSubmit: async ({ line_id, ...v }) => {
+        if (line_id !== undefined && String(line_id || '') !== String(e.line_id || '')) await api('PUT', `/api/expenses/${e.id}/line`, { line_id: line_id ? Number(line_id) : null });
+        return api('PUT', `/api/expenses/${e.id}`, { ...v, sub_id: e.sub_id, receipt: v.receipt || undefined, _expect: { amount_cents: e.amount_cents, date: e.date } });
+      } })) reload();
     };
     $('[data-del]', tr).onclick = async () => { if (await confirmDialog(t('¿Borrar el gasto “{x}” de {m}?', { x: e.description, m: fmt(e.amount_cents) }))) act(() => api('DELETE', `/api/expenses/${e.id}`), t('Borrado')).then(reload); };
   });
@@ -1220,10 +1277,13 @@ async function tabSubs(box, d, { id, workers, reload }) {
         ${(s.payments || []).map(p => `<tr class="small paym" data-pid="${p.id}"><td></td><td colspan="2" class="muted">↳ ${fdate(p.date)} · <b>${esc(payLabel(p.method) || '—')}</b>${p.reference ? ' ' + esc(p.reference) : ''}${p.doc_number ? ` · Invoice ${esc(p.doc_number)}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}</td><td class="num muted">${fmt(p.amount_cents)}</td><td></td><td><button class="sm danger" data-pdel title="${t('Borrar pago')}">✕</button></td></tr>`).join('')}`).join('')}
       </tbody><tfoot><tr><td colspan="2">${t('Total')}</td><td class="num">${fmt(d.money.subsAgreed)}</td><td class="num">${fmt(d.money.subsPaid)}</td><td class="num">${fmt(d.money.subsOwed)}</td><td></td></tr></tfoot></table></div>`
     : `<p class="empty">${t('Nadie registrado todavía.')}</p>`}</div>`;
+  // v2.38.3: la partida (trade) del sub se escoge también aquí, al agregarlo o editarlo (solo dueños y PMs).
+  const LINES = BOSS() ? ((await api('GET', `/api/jobs/${id}/lines`).catch(() => null)) || {}).lines || [] : [];
   const subFields = (s = {}) => [
     { name: 'name', label: t('Nombre o empresa'), required: true, value: s.name },
     { name: 'trade', label: t('Qué hace'), value: s.trade, hint: t('Techo, electricidad, concreto…') },
     { name: 'agreed_cents', label: t('Total acordado ($)'), type: 'money', value: centsToInput(s.agreed_cents) },
+    ...(LINES.length ? [{ name: 'line_id', label: t('Partida / trade'), type: 'select', value: s.line_id ?? '', options: [['', t('— sin partida —')], ...LINES.map(l => [l.id, `${l.code} · ${l.trade}`])], hint: t('En qué partida cuenta lo que se le paga') }] : []),
     { name: 'user_id', label: t('Usuario en la app (opcional)'), type: 'select', value: s.user_id ?? '', options: wopts, hint: t('Si tiene usuario, verá esta obra y sus tareas (sin dinero)') },
     { name: 'trades', label: t('Trades que hace en esta obra'), type: 'checks', addList: 'trade', value: s.trades ? s.trades.split(',') : [], options: TRADES().filter(x => x[0] !== 'otro'), hint: s.id ? '' : t('Si lo deja vacío y tiene usuario, se usan los trades de su usuario.') },
     { name: 'notes', label: t('Notas'), type: 'textarea', value: s.notes },
@@ -1249,13 +1309,13 @@ async function tabSubs(box, d, { id, workers, reload }) {
       const boxes = $$('[data-checks="trades"] input', dlg); if (!boxes.some(c => c.checked)) boxes.forEach(c => { c.checked = k.trades.includes(c.value); });
     });
   };
-  $('#as').onclick = async () => { if (await formDialog({ title: t('Agregar subcontratista / persona'), fields: [...pickField, ...subFields()], onOpen: bindPick, onSubmit: async ({ trades, pick, ...v }) => { const r = await api('POST', `/api/jobs/${id}/subs`, { ...v, user_id: v.user_id || null, ...(trades.length ? { trades } : {}) }); if (r && r.assigned) setTimeout(() => toast(t('Se le asignaron {n} tareas de sus trades', { n: r.assigned })), 300); } })) reload(); };
+  $('#as').onclick = async () => { if (await formDialog({ title: t('Agregar subcontratista / persona'), fields: [...pickField, ...subFields()], onOpen: bindPick, onSubmit: async ({ trades, pick, line_id, ...v }) => { const r = await api('POST', `/api/jobs/${id}/subs`, { ...v, user_id: v.user_id || null, ...(trades.length ? { trades } : {}) }); if (r && r.id && line_id) await api('PUT', `/api/subs/${r.id}/line`, { line_id: Number(line_id) }); if (r && r.assigned) setTimeout(() => toast(t('Se le asignaron {n} tareas de sus trades', { n: r.assigned })), 300); } })) reload(); };
   $$('tr[data-pid]', box).forEach(tr => {
     $('[data-pdel]', tr).onclick = async () => { if (await confirmDialog(t('¿Borrar este pago? Si era pago al acuerdo, también se borra el gasto.'))) act(() => api('DELETE', `/api/sub-payments/${tr.dataset.pid}`), t('Borrado')).then(reload); };
   });
   $$('tr[data-id]', box).forEach(tr => {
     const s = d.subs.find(x => x.id === Number(tr.dataset.id));
-    $('[data-ed]', tr).onclick = async () => { if (await formDialog({ title: t('Editar'), fields: subFields(s), onSubmit: v => api('PUT', `/api/subs/${s.id}`, { ...v, user_id: v.user_id || null, _expect: { agreed_cents: s.agreed_cents } }) })) reload(); };
+    $('[data-ed]', tr).onclick = async () => { if (await formDialog({ title: t('Editar'), fields: subFields(s), onSubmit: async ({ line_id, ...v }) => { if (line_id !== undefined && String(line_id || '') !== String(s.line_id || '')) await api('PUT', `/api/subs/${s.id}/line`, { line_id: line_id ? Number(line_id) : null }); return api('PUT', `/api/subs/${s.id}`, { ...v, user_id: v.user_id || null, _expect: { agreed_cents: s.agreed_cents } }); } })) reload(); };
     $('[data-pay]', tr).onclick = () => subPayDialog(s, { after: reload, suggest: tr._plan });
     if (ME.role === 'owner' && !ME.isPm) subPlanRow(tr, s, reload);
     if (false) $('[data-pay]', tr).onclick = async () => {
@@ -1657,7 +1717,13 @@ async function viewWorkerHome(app) {
     <div id="w_cases"></div><div id="w_plan"></div>`;
   const pick = title => pickJob(now.length ? now : jobs, title);
   // Primero la obra (botones grandes) para que el ticket quede donde debe; con una sola obra no pregunta.
-  $('[data-tile="ticket"]', app).onclick = async () => { const j = (now.length || jobs.length) ? await pick(t('¿De qué obra es el ticket?')) : null; if ((now.length || jobs.length) && !j) return; scanFlow(j ? j.id : null, () => viewWorkerHome(app)); };
+  // v2.39.1: solo se escanea con una obra activa (terminadas no cuentan); sin obra no se manda a leer a la AI.
+  $('[data-tile="ticket"]', app).onclick = async () => {
+    const open = jobs.filter(j => j.status !== 'terminado');
+    if (!open.length) { toast(t('Para escanear tickets necesita estar en una obra. Pídale al dueño que lo agregue.'), true); return; }
+    const j = await pickJob(now.length ? now : open, t('¿De qué obra es el ticket?')); if (!j) return;
+    scanFlow(j.id, () => viewWorkerHome(app));
+  };
   $('[data-tile="foto"]', app).onclick = async () => { const j = await pick(t('¿De qué obra es la foto?')); if (!j) return; const d = await api('GET', `/api/jobs/${j.id}`); photoUploadDialog(j.id, d, null, () => viewWorkerHome(app)); };
   $('[data-tile="problema"]', app).onclick = async () => { const j = await pick(t('¿En qué obra es el problema?')); if (!j) return; newCaseDialog({ jobId: j.id, after: () => viewWorkerHome(app) }); };
   const reload = () => viewWorkerHome(app);
@@ -2197,6 +2263,7 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
     ${corrNote ? `<p class="small muted">${corrNote}</p>` : ''}
     ${fromEst && !isCO ? `<p class="small muted">${t('Puede cobrar todo o solo una parte (por ejemplo 50%). Ya facturado: {a} de {b}.', { a: fmt(fromEst.invoiced_cents), b: fmt(fromEst.with_cos_cents || fromEst.total_cents) })}</p>` : ''}
     <div class="error"></div><div class="fields">${jobSel}
+      <div class="field full" data-tradefld hidden><label>${t('¿De qué trade es?')} *</label><select name="sub_id"></select><div class="hint">${t('Usted tiene más de un trade en esta obra: escoja a cuál va.')}</div></div>
       <div class="field"><label>${t('Número')}</label><input name="number" value="${esc(doc ? doc.number : '')}" placeholder="${t('Automático')}"></div>
       <div class="field"><label>${t('Fecha')}</label><input type="date" name="date" value="${esc(doc ? doc.date : today())}"></div>
       ${isInv ? `<div class="field"><label>${t('Fecha límite de pago')}</label><input type="date" name="due_date" value="${esc(doc ? doc.due_date : '')}"></div>` : ''}
@@ -2229,6 +2296,20 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
   const total = () => { $('[data-total]', d).textContent = fmt(lines.reduce((s, l) => s + Math.round((Number(l.qty) || 0) * (l.unit_cents || 0)), 0)); };
   $('[data-addl]', d).onclick = () => { lines.push({ desc: '', qty: 1, unit_cents: 0 }); draw(); $$('.line input[data-k="desc"]', d).pop().focus(); };
   draw();
+  // v2.38.4: si el sub está en esta obra con dos o más trades, escoge a cuál va el documento.
+  const tf = $('[data-tradefld]', d), ts = $('[name="sub_id"]', d);
+  const canPick = ME.role === 'worker' && !asOwner && (!doc || doc.status === 'enviado');
+  const loadTrades = async () => {
+    tf.hidden = true; ts.innerHTML = '';
+    const jid = Number($('[name="job_id"]', d).value); if (!canPick || !jid) return;
+    const list = await api('GET', `/api/docs/trades?job=${jid}`).catch(() => []);
+    if (Number($('[name="job_id"]', d).value) !== jid || list.length < 2) return;
+    const pre = (doc && doc.sub_id) || (fromEst && fromEst.sub_id) || '';
+    ts.innerHTML = `<option value="">${t('Escoja el trade…')}</option>` + list.map(x => `<option value="${x.id}" ${x.id === pre ? 'selected' : ''}>${esc([x.code, x.trade].filter(Boolean).join(' · ') || ('#' + x.id))}</option>`).join('');
+    tf.hidden = false;
+  };
+  const js = $('select[name="job_id"]', d); if (js) js.addEventListener('change', loadTrades);
+  loadTrades();
   const close = () => { d.close(); d.remove(); };
   $('[data-x]', d).onclick = close;
   d.addEventListener('cancel', e => { e.preventDefault(); close(); });
@@ -2237,10 +2318,12 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
     const f = e.target, btn = $('button[type=submit]', d), err = $('.error', d);
     try {
       if (lines.some(l => Number.isNaN(l.unit_cents))) throw new Error(t('Revise los precios'));
+      if (!tf.hidden && !ts.value) throw new Error(t('Escoja de qué trade es'));
       btn.disabled = true;
       const body = { job_id: Number(f.job_id.value), type, number: f.number.value.trim(), date: f.date.value, due_date: f.due_date ? f.due_date.value : '',
         description: f.description.value.trim(), notes: f.notes.value.trim(), lines: lines.filter(l => l.desc.trim() || l.unit_cents).map(l => ({ desc: l.desc.trim(), qty: Number(l.qty), unit_cents: l.unit_cents })),
-        file: await readDocFile(f.file.files[0], true), from_estimate_id: fromEst ? fromEst.id : undefined, reason: f.reason ? f.reason.value.trim() : undefined };
+        file: await readDocFile(f.file.files[0], true), from_estimate_id: fromEst ? fromEst.id : undefined, reason: f.reason ? f.reason.value.trim() : undefined,
+        sub_id: !tf.hidden && ts.value ? Number(ts.value) : undefined };
       const r = doc ? await api('PUT', `/api/docs/${doc.id}`, body) : await api('POST', '/api/docs', body);
       close(); toast(!doc ? t('Enviado al dueño para su revisión') : asOwner && r.prev ? t('Guardado. Falta la aprobación del otro dueño.') : asOwner ? t('Corrección guardada') : r.status === 'enviado' && (decided || doc.status === 'rechazado') ? t('Corrección enviada al dueño') : t('Guardado'));
       if (after) after();
@@ -2298,6 +2381,7 @@ async function notifyOwnersPermission(r) {
 // Detalle de un documento (renglones, total, archivo).
 function docDetail(d) {
   return `<div class="doc-head"><div><b>${docKind(d.type)} ${esc(d.number)}</b> ${docBadge(d)}<div class="small muted">${esc(d.sub_name || '')} · ${esc(d.client_name)} · ${fdate(d.date)}${d.due_date ? ' · ' + t('pagar antes del {d}', { d: fdate(d.due_date) }) : ''}</div></div></div>
+    ${d.for_trade ? `<p class="small fortrade">🔧 ${t('Para el trade: {x}', { x: esc(d.for_trade) })}</p>` : ''}
     ${d.made_by ? `<p class="small onbehalf">🧾 ${t('Hecho por {n} a nombre del sub', { n: esc(d.made_by_name || '') })}${d.sub_has_app ? '' : ' · ' + t('el sub no tiene la app')}</p>` : ''}
     ${d.description ? `<p>${esc(d.description)}</p>` : ''}
     <table class="doc-lines"><thead><tr><th>${t('Descripción')}</th><th class="num">${t('Cant.')}</th><th class="num">${t('Precio')}</th><th class="num">${t('Importe')}</th></tr></thead><tbody>
@@ -2553,12 +2637,17 @@ async function scanResults(list, after) {
         <div class="row"><select data-mv style="width:auto;min-height:36px">${opts(s.job_id)}</select><button type="button" class="sm" data-move>${t('Cambiar obra')}</button></div></div>`;
       if (s.status === 'descartado') return `<div class="scan small muted">${t('Descartado')}</div>`;
       return `<div class="scan todo" data-i="${i}"><div>${s.job && !s.duplicate ? `<b>👀 ${t('Revise y toque Guardar')}</b> <span class="small muted">· ${t('la app cree que es de')} <b>${esc(s.job.client_name)}</b></span>` : `<b>${t('Por asignar')}</b> ${s.job ? `<span class="small muted">· ${t('sugerida')}: ${esc(s.job.client_name)} (${WHY()[s.why] || ''})</span>` : ''}`}</div>
-        ${s.duplicate ? `<div class="compare small">⚠️ ${s.duplicate.same_scan ? t('Esta misma foto ya se había escaneado.') : t('Parece repetido: ya hay un gasto de {m} el {d} en {x}.', { m: fmt(s.duplicate.amount_cents), d: fdate(s.duplicate.date), x: esc(s.duplicate.client_name) })}</div>` : ''}
+        ${s.duplicate ? `<div class="compare small dupwarn">⚠️ <b>${t('Posible ticket repetido.')}</b> ${s.duplicate.same_scan ? t('Esta misma foto ya se había escaneado.') : s.duplicate.pending_scan ? t('Ya se escaneó el {d}{x} y todavía no se guarda. Descarte uno de los dos.', { d: fdate(String(s.duplicate.scanned_at || '').slice(0, 10)), x: s.duplicate.by_name ? ' (' + esc(s.duplicate.by_name) + ')' : '' }) : t('Parece repetido: ya hay un gasto de {m} el {d} en {x}.', { m: fmt(s.duplicate.amount_cents), d: fdate(s.duplicate.date), x: esc(s.duplicate.client_name) })}</div>` : ''}
         ${s.error || !s.data ? (ME.role === 'worker'
           ? `<div class="scan-help">📷 ${t('La app no pudo leer este ticket.')} ${t('Si sabe el total, escríbalo y toque Guardar. Si no, toque “Que lo termine la oficina”.')}</div>`
           : `<div class="small muted">${t('No se pudo leer el ticket solo: llene los datos.')}</div>${s.why === 'oficina' ? `<div class="small">📨 ${t('El sub lo mandó para que la oficina lo termine.')}</div>` : ''}`) : ''}
-        ${da.lines && da.lines.length ? `<details class="items-d"><summary>📋 ${t('Artículos del ticket ({n})', { n: da.lines.length })}</summary>${itemsTable(da.lines, { tax_cents: da.tax_cents, total_cents: da.total_cents })}</details>` : ''}
+        ${da.lines && da.lines.length && !(BOSS() && da.lines.length > 1) ? `<details class="items-d"><summary>📋 ${t('Artículos del ticket ({n})', { n: da.lines.length })}</summary>${itemsTable(da.lines, { tax_cents: da.tax_cents, total_cents: da.total_cents })}</details>` : ''}
         <div class="fields"><div class="field full"><label>${t('Obra')}</label><select data-k="job_id"><option value="">—</option>${opts(s.job_id)}</select></div>
+        ${BOSS() ? `<div class="field full"><label>${t('Partida / trade')}</label><select data-k="line_id" data-lines><option value="">${t('Partida (la app la sugiere)')}</option></select></div>` : ''}
+        ${BOSS() && da.lines && da.lines.length > 1 ? `<div class="field full"><label>📋 ${t('Artículos del ticket ({n})', { n: da.lines.length })} · ${t('trade de cada uno')}</label>
+          <div class="iitems">${da.lines.map((l, k) => `<div class="iit" data-li="${k}"><div class="iit-t"><span>${esc(l.desc)}${l.qty && l.qty !== 1 ? ` <span class="small muted">${esc(String(l.qty))} × ${l.unit_cents != null ? fmt(l.unit_cents) : ''}</span>` : ''}</span><b class="num">${l.amount_cents != null ? fmt(l.amount_cents) : '—'}</b></div>
+            <select data-iline aria-label="${t('Partida / trade')}"><option value="">${t('= la partida de arriba')}</option></select></div>`).join('')}</div>
+          <div class="hint">${t('Todos van a la partida de arriba. Cambie solo los que son de otro trade: al guardar, el ticket se divide solo y el impuesto se reparte.')}</div></div>` : ''}
         <div class="field"><label>${t('Monto ($)')}</label><input data-k="amount" inputmode="decimal" value="${da.total_cents ? (da.total_cents / 100).toFixed(2) : ''}"></div>
         <div class="field"><label>${t('Fecha')}</label><input data-k="date" type="date" value="${esc(da.date || today())}"></div>
         <div class="field"><label>${t('Dónde')}</label><input data-k="vendor" value="${esc(da.vendor || '')}"></div>
@@ -2571,10 +2660,58 @@ async function scanResults(list, after) {
         const v = k => $(`[data-k="${k}"]`, el).value;
         try {
           if (!v('job_id')) throw new Error(t('Elija la obra'));
-          list[i] = await api('POST', `/api/scans/${s.id}/file`, { job_id: Number(v('job_id')), amount_cents: toCents(v('amount')), date: v('date'), vendor: v('vendor'), category: v('category') });
+          const ln = $('[data-k="line_id"]', el), top = ln ? ln.value : '';
+          // v2.38.5: si algún artículo va a otro trade, el ticket se divide solo (un gasto por trade, impuesto repartido).
+          const da = s.data || {}, its = $$('[data-iline]', el).map((x, k) => ({ k, line: x.value || top }));
+          if (its.length && new Set(its.map(x => x.line)).size > 1) {
+            const total = toCents(v('amount')), tax = da.tax_cents || 0, sub = total - tax;
+            if (!(sub > 0)) throw new Error(t('Revise el monto'));
+            const groups = new Map();
+            for (const x of its) { const l = da.lines[x.k]; if (!groups.has(x.line)) groups.set(x.line, { line: x.line, names: [], cents: 0 }); const g = groups.get(x.line); g.names.push(l.desc); g.cents += l.amount_cents || 0; }
+            let gl = [...groups.values()].sort((a, b) => b.cents - a.cents);
+            while (gl.length > 1 && gl[gl.length - 1].cents <= 0) { const g = gl.pop(); gl[0].cents += g.cents; gl[0].names.push(...g.names); }
+            gl[0].cents += sub - gl.reduce((a, g) => a + g.cents, 0);
+            if (gl.some(g => g.cents <= 0)) throw new Error(t('Los artículos no cuadran con el monto: use “Con número / dividir”.'));
+            const rb = { vendor: v('vendor'), ticket: da.ticket || '', date: v('date'), pay_method: '', subtotal_cents: sub, tax_cents: tax, scan_id: s.id,
+              lines: gl.map(g => ({ kind: 'obra', job_id: Number(v('job_id')), line_id: g.line ? Number(g.line) : undefined, category: v('category'), description: g.names.join(', ').slice(0, 300), subtotal_cents: g.cents })) };
+            // v2.39.1: si parece repetido se pregunta; si el número de ticket ya está registrado, no se guarda aquí.
+            let r;
+            try { r = await api('POST', '/api/receipts', rb); }
+            catch (e) {
+              if (e.status !== 409 || !(e.data && e.data.possible)) throw e;
+              if (!await confirmDialog('⚠️ ' + e.message, t('Sí, es otro ticket: guardar'))) return;
+              r = await api('POST', '/api/receipts', { ...rb, confirm_dup: true });
+            }
+            if (r && r.pending) { render(); return; }
+            list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: v('vendor'), amount_cents: r.total_cents, date: v('date') } };
+            toast(t('Ticket dividido en {n} trades: {m}', { n: gl.length, m: fmt(r.total_cents) })); render(); return;
+          }
+          const body = { job_id: Number(v('job_id')), line_id: top ? Number(top) : undefined, amount_cents: toCents(v('amount')), date: v('date'), vendor: v('vendor'), category: v('category') };
+          // v2.39.1: si parece repetido, el servidor no lo guarda solo: se pregunta.
+          try { list[i] = await api('POST', `/api/scans/${s.id}/file`, body); }
+          catch (e) {
+            if (e.status !== 409) throw e;
+            if (!await confirmDialog('⚠️ ' + e.message, t('Sí, es otro ticket: guardar'))) return;
+            list[i] = await api('POST', `/api/scans/${s.id}/file`, { ...body, confirm_duplicate: true });
+          }
           toast(t('Gasto guardado')); render();
         } catch (e) { toast(e.message, true); }
       };
+      // v2.38.1: cuando todo el ticket va a un solo trade, se escoge aquí la partida (antes solo al dividirlo).
+      const ls = $('[data-lines]', el), js = $('[data-k="job_id"]', el);
+      const isel = $$('[data-iline]', el);
+      const fillLines = async () => {
+        const id = Number(js.value); ls.innerHTML = `<option value="">${t('Partida (la app la sugiere)')}</option>`; ls.disabled = !id;
+        isel.forEach(x => { x.innerHTML = `<option value="">${t('= la partida de arriba')}</option>`; x.disabled = !id; });
+        if (!id) return;
+        const r = await api('GET', `/api/jobs/${id}/lines`).catch(() => []);
+        if (Number(js.value) !== id) return;
+        (r.lines || r || []).filter(l => l.status !== 'cancelado').forEach(l => { const name = [l.code, l.trade].filter(Boolean).join(' ') || l.description || ('#' + l.id);
+          [ls, ...isel].forEach(x => { const o = document.createElement('option'); o.value = l.id; o.textContent = name; x.appendChild(o); }); });
+        // Los artículos que ya se habían puesto en una partida (al dividir antes) se recuerdan.
+        isel.forEach((x, k) => { const l = ((s.data || {}).lines || [])[k]; if (l && l._line && [...x.options].some(o => o.value === String(l._line))) x.value = String(l._line); });
+      };
+      if (ls && js) { js.addEventListener('change', fillLines); fillLines(); }
       const itb = $('[data-items]', el); if (itb) itb.onclick = async () => { const r = await receiptDialog({ scan: s, items: true }); if (r && !r.pending) { list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: (s.data || {}).vendor, amount_cents: r.total_cents, date: (s.data || {}).date } }; render(); } };
       const fu = $('[data-full]', el); if (fu) fu.onclick = async () => { const r = await receiptDialog({ scan: s }); if (r && !r.pending) { list[i] = { ...s, status: 'guardado', why: '', job: r.expenses.length ? s.job : null, expense: { vendor: (s.data || {}).vendor, amount_cents: r.total_cents, date: (s.data || {}).date } }; render(); } };
       const of = $('[data-office]', el); if (of) of.onclick = async () => { try { list[i] = await api('POST', `/api/scans/${s.id}/office`); toast(t('Listo: la oficina lo termina.')); render(); } catch (e) { toast(e.message, true); } };
