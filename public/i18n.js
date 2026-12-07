@@ -2848,4 +2848,10 @@ window.EN_DICT = {
   "Posible ticket repetido.": "Possible duplicate receipt.",
   "Ya se escaneó el {d}{x} y todavía no se guarda. Descarte uno de los dos.": "It was already scanned on {d}{x} and is not saved yet. Discard one of the two.",
   "Parece que este ticket ya se registró o ya se escaneó. Revíselo; si de verdad es otro, guárdelo de todos modos.": "This receipt seems to be already recorded or scanned. Check it; if it really is a different one, save it anyway.",
+  "Entrar a": "Sign in to",
+  "Usar un documento que ya está en la obra": "Use a document already on the job",
+  "— ninguno —": "— none —",
+  "Ya guardado en Planos / Contrato: no hay que volver a subirlo.": "Already saved in Plans / Contract: no need to upload it again.",
+  "…o suba otro (PDF o foto)": "…or upload another (PDF or photo)",
+  "Plano": "Plan",
 };

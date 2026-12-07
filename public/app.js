@@ -74,12 +74,13 @@ const TOOL_LABEL = () => ({ ventas: t('Ventas: agenda, citas y seguimiento de es
 const BOSS = () => !!ME && (ME.role === 'owner' || ME.role === 'pm');
 
 let loading = 0;
+let LOGIN_CO = ''; // v2.39.2: empresa escogida en la pantalla de entrada
 function busy(on) { loading += on ? 1 : -1; document.body.classList.toggle('loading', loading > 0); }
 async function api(method, url, body) {
   busy(true);
   let res;
   try {
-    res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Lang': LANG }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Lang': LANG, ...(url === '/api/login' && LOGIN_CO ? { 'X-Company': LOGIN_CO } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch { throw new Error(t('Sin conexión. Revise su internet e intente de nuevo.')); } finally { busy(false); }
   let data = null; try { data = await res.json(); } catch { /* sin cuerpo */ }
   if (res.status === 401 && ME) { ME = null; location.hash = '#/'; boot(); }
@@ -813,6 +814,7 @@ function viewLogin(app) {
   app.innerHTML = `<div class="login"><form class="card" id="lf"><div class="row" style="justify-content:flex-end">${langButton()}</div>
     ${brandHtml('')}
     <div class="error" id="le"></div>
+    <div class="field" id="cof" hidden><label for="co">${t('Entrar a')}</label><select id="co"></select></div>
     <div class="field"><label for="u">${t('Usuario')}</label><input id="u" autocomplete="username" autocapitalize="none" required></div>
     <div class="field"><label for="p">${t('Contraseña')}</label><input id="p" type="password" autocomplete="current-password" required></div>
     <div class="field" id="cf" hidden><label for="c">${t('Código de 6 dígitos')}</label><input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
@@ -827,6 +829,14 @@ function viewLogin(app) {
     $('#u').value = ACCESS_LINK.u; $('#p').value = ACCESS_LINK.p; ACCESS_LINK = null;
     $('#le').textContent = ''; setTimeout(() => $('#lf').requestSubmit ? $('#lf').requestSubmit() : $('#lf').dispatchEvent(new Event('submit', { cancelable: true })), 150);
   }
+  // v2.39.2: si hay más de una empresa, se escoge aquí a cuál entrar (empieza en la última que usó este aparato).
+  api('GET', '/api/companies').then(list => {
+    const live = (list || []).filter(c => !c.empty); if (live.length < 2) return;
+    const sel = $('#co'); if (!sel) return;
+    sel.innerHTML = live.map(c => `<option value="${esc(c.key)}" ${c.current ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    LOGIN_CO = sel.value; $('#cof').hidden = false;
+    sel.onchange = () => { LOGIN_CO = sel.value; };
+  }).catch(() => {});
   $('#forgot').onclick = e => { e.preventDefault(); forgotDialog(); };
   $('#newacc').onclick = () => newAccessDialog();
   setTimeout(() => showInstall(), 1200);

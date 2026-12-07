@@ -184,8 +184,12 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
         let result;
         try { result = await route.handler(ctx); } catch (e) {
           // Entrar: si el usuario no es de esta empresa pero sí de otra (por ejemplo, un sub que solo trabaja con JKL), entra a esa.
-          const other = url.pathname === '/api/login' && e instanceof HttpError && e.status === 401 && list.map(c => companies.get(c.key))
-            .find(X => X.key !== C.key && X.db.prepare('SELECT 1 FROM users WHERE username=? AND active=1').get(String(body.username || '').toLowerCase().slice(0, 40)));
+          // v2.39.2: solo si NO tiene usuario en la empresa escogida. Si sí tiene y la contraseña está mal, se dice "incorrecta"
+          // (antes lo mandaba en silencio a la otra empresa).
+          const uname = String(body.username || '').toLowerCase().slice(0, 40);
+          const other = url.pathname === '/api/login' && e instanceof HttpError && e.status === 401
+            && !C.db.prepare('SELECT 1 FROM users WHERE username=? AND active=1').get(uname)
+            && list.map(c => companies.get(c.key)).find(X => X.key !== C.key && X.db.prepare('SELECT 1 FROM users WHERE username=? AND active=1').get(uname));
           if (!other) throw e;
           const lr = other.table.find(r => r.method === 'POST' && r.re.test('/api/login'));
           result = await lr.handler({ ...ctx, setCookie: s => { setCookies.push(`${cookieName(other.key)}=${s.token}; ${cookieBase}; Max-Age=${maxAge(s)}`); } });
@@ -194,6 +198,8 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
         }
         // Misma persona, mismo usuario y contraseña en otra empresa: entra a las dos de una vez.
         if (url.pathname === '/api/login' && result && result.ok) {
+          // v2.39.2: la empresa a la que entró queda recordada en este aparato.
+          if (!ctx.loginCompany) setCookies.push(`ee_co=${C.key}; Path=/; SameSite=Strict; Max-Age=${400 * 86400}${secureCookies ? '; Secure' : ''}`);
           for (const c of list) {
             if (c.key === (ctx.loginCompany || C.key)) continue;
             const X = companies.get(c.key);

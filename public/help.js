@@ -20,12 +20,14 @@ const HELP = [
   { id: 'password', roles: ['owner', 'pm', 'sales', 'worker', 'client'], icon: '🔑', screens: ['#/cuenta'],
     es: ['Contraseña y seguridad', [
       'Cambie su contraseña en Mi cuenta (mínimo 10 caracteres).',
+      'Si trabaja con las dos compañías (Elevated Exteriors y JKL Homes): en la pantalla de entrada escoja en "Entrar a" a cuál quiere entrar. La app recuerda la última en ese aparato. Ya adentro, cámbiese con 🏢 ▾ arriba.',
       '¿Primera vez y no tiene usuario? En la pantalla de entrada toque "No tengo usuario: pedir acceso". Los dueños lo crean y le llega por texto o WhatsApp.',
       'Si la olvida: en la pantalla de entrada toque "¿Olvidó su usuario o contraseña?". Le llega por WhatsApp una contraseña temporal de 24 horas y al entrar pone una nueva.',
       'Recomendado para dueños y PMs: "Entrada en 2 pasos" en Mi cuenta, con Google Authenticator.',
       'Nunca comparta su contraseña: cada persona tiene la suya y todo queda registrado con su nombre.']],
     en: ['Password and security', [
       'Change your password in My account (at least 10 characters).',
+      'If you work with both companies (Elevated Exteriors and JKL Homes): on the sign-in screen choose which one in "Sign in to". The app remembers the last one on that device. Once inside, switch with 🏢 ▾ at the top.',
       'First time and no user? On the sign-in screen tap "I don\'t have a user: request access". The owners create it and you get it by text or WhatsApp.',
       'If you forget it: on the sign-in screen tap "Forgot your username or password?". You get a 24-hour temporary password by WhatsApp and set a new one when you sign in.',
       'Recommended for owners and PMs: "2-step sign-in" in My account, with Google Authenticator.',
@@ -87,6 +89,7 @@ const HELP = [
       'Rough-in antes de cerrar (pestaña Tareas): contactos, cajas de luz, A/V, gas y plomería se confirman con foto. Hasta que esté todo y pase la inspección de rough, la app no deja empezar ni marcar hecho "cielo", "forrar" o "drywall". Un dueño puede dejarlo pasar escribiendo por qué (queda en el historial).',
       'Inspecciones de la ciudad: al marcar el permiso como Aprobado (pestaña Permisos), la app pregunta qué inspecciones pidió la ciudad. Palomee las del permiso; cada una trae sugerido "Va después de" (entre los trades) y una fecha si ya la sabe. Toque "Poner en el schedule". También está el botón "🏛️ Inspecciones de la ciudad" en Tareas, y un pendiente en Inicio mientras falten.',
       '"Plantilla o AI": la AI lee el estimado y propone tareas, días y qué sub hace cada una. Ajuste y toque "Guardar en el calendario".',
+      'Si el estimado o invoice ya está guardado en la obra, escójalo en "Usar un documento que ya está en la obra" (viene marcado solo). No hay que volver a subirlo.',
       'Cada obra tiene un código (EE-0001): dígalo como "Job name" al pagar en Home Depot o Lowe\'s para que el ticket se archive solo.']],
     en: ['Create a job, templates and SCHEDULE', [
       'Jobs → "+ New job": client, address, type, contract and dates. Under "Job tasks" pick the template (the ★ one is preselected) or "Blank". The app no longer adds tasks on its own.',
@@ -103,6 +106,7 @@ const HELP = [
       'Rough-in before closing (Tasks tab): outlets, light boxes, A/V, gas and plumbing are confirmed with a photo. Until everything is done and the rough inspection passes, the app won\'t let you start or finish "ceiling", "wrap" or "drywall". An owner can let it through by writing why (it stays in the history).',
       'City inspections: when you mark the permit Approved (Permits tab), the app asks which inspections the city required. Check them; each one suggests "Goes after" (between trades) and a date if you know it. Tap "Put in the schedule". There is also a "🏛️ City inspections" button in Tasks, and a to-do on Home until they are set.',
       '"Template or AI": the AI reads the estimate and proposes tasks, days and which sub does each. Adjust and tap "Save to calendar".',
+      'If the estimate or invoice is already saved on the job, pick it in "Use a document already on the job" (it comes pre-selected). No need to upload it again.',
       'Each job has a code (EE-0001): give it as "Job name" when paying at Home Depot or Lowe\'s so the receipt files itself.']] },
   { id: 'today', roles: ['owner', 'pm'], icon: '📋', screens: ['#/hoy'],
     es: ['Tablero de Hoy y avisar al siguiente sub', [

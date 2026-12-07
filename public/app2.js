@@ -477,13 +477,20 @@ async function planCard(box, d, { id, workers, reload }) {
   const ins = $('#insp', c); if (ins) ins.onclick = async () => { if (await inspectionsDialog(id, null)) reload(); };
 }
 async function planDialog(d, { id, workers, reload }) {
-  const [st, templates] = await Promise.all([api('GET', '/api/plan/status'), api('GET', '/api/plan-templates')]);
+  const [st, templates, jd] = await Promise.all([api('GET', '/api/plan/status'), api('GET', '/api/plan-templates'), api('GET', `/api/jobs/${id}/docs`).catch(() => null)]);
+  // v2.39.3: los documentos que ya están en la obra (primero estimados e invoices) se pueden usar sin volver a subirlos.
+  const KL = { estimado: t('Estimado'), invoice: t('Invoice'), contrato: t('Contrato'), plano: t('Plano'), garantia: t('Garantía'), otro: t('Otro') };
+  const order = { estimado: 0, invoice: 1, contrato: 2, plano: 3, otro: 4, garantia: 5 };
+  const saved = ((jd && jd.docs) || []).filter(x => x.has_file && /^(application\/pdf|image\/)/.test(x.mime || '')).sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
+  const pre = saved.find(x => x.kind === 'estimado' || x.kind === 'invoice');
   const mine = templates.filter(x => x.project_type === d.job.project_type);
   const dlg = document.createElement('dialog');
   dlg.innerHTML = `<form method="dialog" novalidate><h2>🤖 ${t('Plan de trabajo para {x}', { x: esc(d.job.client_name) })}</h2><div class="error"></div>
     ${st.ai ? '' : `<div class="intro small">${t('La AI no está configurada: se usará el plan base del tipo de proyecto (o una plantilla). Para activar la AI vea el LEEME.')}</div>`}
     <div class="fields">
-      <div class="field full"><label>${t('Estimado o invoice del cliente (PDF o foto)')}</label><input type="file" id="pf" accept="application/pdf,image/*"><div class="hint">${t('Opcional si la obra ya tiene la descripción del trabajo.')}</div></div>
+      ${saved.length ? `<div class="field full"><label>${t('Usar un documento que ya está en la obra')}</label><select id="pdoc"><option value="">${t('— ninguno —')}</option>${saved.map(x => { const tt = x.title || (KL[x.kind] || x.kind), num = x.number && !tt.includes(x.number) ? ' ' + x.number : '';
+        return `<option value="${x.id}" ${pre && x.id === pre.id ? 'selected' : ''}>${({ estimado: '🧾', invoice: '💵', contrato: '📝', plano: '📐', garantia: '🛡️' })[x.kind] || '📄'} ${esc(tt + num)}</option>`; }).join('')}</select><div class="hint">${t('Ya guardado en Planos / Contrato: no hay que volver a subirlo.')}</div></div>` : ''}
+      <div class="field full"><label>${saved.length ? t('…o suba otro (PDF o foto)') : t('Estimado o invoice del cliente (PDF o foto)')}</label><input type="file" id="pf" accept="application/pdf,image/*"><div class="hint">${t('Opcional si la obra ya tiene la descripción del trabajo.')}</div></div>
       <div class="field"><label>${t('Empezar el')}</label><input type="date" id="ps" value="${esc(d.job.start_date || addDaysL(today(), 1))}"></div>
       <div class="field"><label>${t('Partir de')}</label><select id="pt"><option value="">${st.ai ? t('AI (leer el estimado)') : t('Plan base')}</option>${st.ai ? `<option value="base">${t('Plantilla sugerida de la app')}</option>` : ''}${mine.concat(templates.filter(x => !mine.includes(x))).map(x => `<option value="${x.id}" ${x.is_default && x.project_type === d.job.project_type && !st.ai ? 'selected' : ''}>${t('Plantilla')}: ${esc(x.name)}${x.is_default ? ' ★' : ''}</option>`).join('')}</select></div>
       <div class="field full"><label class="check"><input type="checkbox" id="psat"> ${t('Se trabaja también los sábados')}</label></div>
@@ -499,7 +506,8 @@ async function planDialog(d, { id, workers, reload }) {
       const f = $('#pf', dlg).files[0];
       let file;
       if (f) file = /^image\//.test(f.type) ? await compressImage(f, 2000, 0.85) : await readAnyFile(f);
-      const r = await api('POST', `/api/jobs/${id}/plan/draft`, { file, start_date: $('#ps', dlg).value, template_id: $('#pt', dlg).value || undefined, saturdays: $('#psat', dlg).checked, extra: $('#px', dlg).value });
+      const pd = $('#pdoc', dlg), doc_id = !file && pd && pd.value ? Number(pd.value) : undefined;
+      const r = await api('POST', `/api/jobs/${id}/plan/draft`, { file, doc_id, start_date: $('#ps', dlg).value, template_id: $('#pt', dlg).value || undefined, saturdays: $('#psat', dlg).checked, extra: $('#px', dlg).value });
       close();
       planEditor(d, r, { id, workers, saturdays: $('#psat', dlg) ? $('#psat', dlg).checked : false, reload });
     } catch (err) { $('.error', dlg).textContent = err.message; btn.disabled = false; btn.textContent = t('Proponer plan'); }

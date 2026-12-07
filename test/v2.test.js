@@ -484,3 +484,54 @@ test('agentes: llave de lectura o escritura, papel de operador, reglas de PM, em
     assert.equal((await bot(rw.replace('eek_ee_', 'eek_jkl_'), 'GET', '/api/jobs')).status, 401);
   } finally { srv.close(); }
 });
+
+test('v2.39.2: al entrar se escoge la empresa; contraseña mala en la escogida dice "incorrecta" y no lo manda a la otra', async () => {
+  const { srv } = await start();
+  try {
+    const jar = () => { const ck = {};
+      const call = async (m, u, b, h = {}) => { const r = await fetch(srv.base + u, { method: m, headers: { 'content-type': 'application/json', origin: srv.base, cookie: Object.entries(ck).map(([k, v]) => `${k}=${v}`).join('; '), ...h }, body: b ? JSON.stringify(b) : undefined });
+        for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); ck[kv.slice(0, i)] = kv.slice(i + 1); }
+        const ct = r.headers.get('content-type') || ''; return { status: r.status, body: ct.includes('json') ? await r.json() : null }; };
+      return { get: u => call('GET', u), post: (u, b, h) => call('POST', u, b || {}, h), ck }; };
+    const g = jar();
+    await g.post('/api/login', { username: 'glaiber', password: 'una-clave-larga-1' });
+    assert.equal((await g.post('/api/companies/jkl/activate')).status, 200);
+    // Cambia su contraseña solo en JKL
+    assert.equal((await g.post('/api/me/password', { current: 'una-clave-larga-1', password: 'clave-solo-jkl-22' })).status, 200);
+    // Sin escoger empresa (entra a la primera, Elevated) con la contraseña de JKL: incorrecta, no lo manda a JKL
+    const a = jar();
+    const bad = await a.post('/api/login', { username: 'glaiber', password: 'clave-solo-jkl-22' });
+    assert.equal(bad.status, 401, 'contraseña incorrecta en Elevated');
+    assert.ok(!a.ck.ee_sid_jkl, 'no entró a JKL en silencio');
+    // Escogiendo JKL en la pantalla de entrada: entra a JKL y queda recordada
+    const ok = await a.post('/api/login', { username: 'glaiber', password: 'clave-solo-jkl-22' }, { 'x-company': 'jkl' });
+    assert.equal(ok.status, 200);
+    assert.equal(a.ck.ee_co, 'jkl');
+    assert.equal((await a.get('/api/status')).body.company.key, 'jkl');
+    // Entrar a Elevated con su contraseña de Elevated deja recordada Elevated
+    const b = jar(); b.ck.ee_co = 'jkl';
+    const ok2 = await b.post('/api/login', { username: 'glaiber', password: 'una-clave-larga-1' }, { 'x-company': 'ee' });
+    assert.equal(ok2.status, 200);
+    assert.equal(b.ck.ee_co, 'ee');
+    assert.equal((await b.get('/api/status')).body.company.key, 'ee');
+  } finally { srv.close(); }
+});
+
+test('v2.39.3: el plan de trabajo puede leer un estimado que ya está guardado en la obra', async () => {
+  let got = null;
+  const fakeAI = async ({ file }) => { got = file; return JSON.stringify({ tasks: [{ title: 'Permiso', days: 1, trade: '', inspection: false }], warnings: [] }); };
+  const { srv, owner, job } = await start({ planAI: fakeAI });
+  try {
+    const pdf = Buffer.from('%PDF-1.4\n% estimado de prueba\n%%EOF');
+    const d = (await owner.post(`/api/jobs/${job.id}/docs`, { kind: 'estimado', title: 'Estimado patio', number: 'E-101', amount_cents: 2500000, file: 'data:application/pdf;base64,' + pdf.toString('base64') })).body;
+    assert.ok(d.id, JSON.stringify(d));
+    const r = await owner.post(`/api/jobs/${job.id}/plan/draft`, { doc_id: d.id, start_date: '2026-12-14' });
+    assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.source, 'ai');
+    assert.equal(got.mime, 'application/pdf');
+    assert.equal(Buffer.from(got.data, 'base64').toString(), pdf.toString(), 'la AI recibió el documento guardado');
+    // Un documento de otra obra no se puede usar
+    const other = (await owner.post('/api/jobs', { template: 'base', client_name: 'Otra', status: 'activo' })).body;
+    const r2 = await owner.post(`/api/jobs/${other.id}/plan/draft`, { doc_id: d.id, start_date: '2026-12-14' });
+    assert.equal(r2.status, 404);
+  } finally { srv.close(); }
+});

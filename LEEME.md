@@ -51,6 +51,21 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.39.3: el plan de trabajo lee un documento ya guardado
+
+- **Plantilla o AI:** en la ventana hay una lista nueva, "Usar un documento que ya está en la obra", con los PDF y fotos de `job_docs`. Primero salen estimados e invoices, y si hay uno viene marcado.
+- **Servidor:** `POST /api/jobs/:id/plan/draft` acepta `doc_id`. Lee el archivo del disco y solo deja usarlo si es de esa misma obra. Hasta 10 MB.
+- **Si se sube un archivo**, ese tiene prioridad sobre el documento escogido.
+
+## Nuevo en v2.39.2: escoger la compañía al entrar
+
+- **Antes:** al entrar, la app usaba la última compañía de ese aparato (cookie `ee_co`). Además, si la contraseña fallaba en esa compañía pero el usuario existía en la otra, lo metía a la otra sin avisar.
+- **Pantalla de entrada:** ahora tiene **"Entrar a"** con las compañías activas. Solo aparece si hay más de una. La escogida se manda en el encabezado `X-Company`, que el servidor ya aceptaba.
+- **Servidor:**
+  - Solo manda a otra compañía si el usuario **no existe** en la escogida (el caso de un sub que solo trabaja con JKL).
+  - Si existe y la contraseña está mal, responde 401 normal.
+  - Al entrar bien, guarda `ee_co` con la compañía escogida.
+
 ## Nuevo en v2.39.1: escanear sin gastar de más y detectar tickets repetidos
 
 - **Subs:** `POST /api/scans` revisa, antes de guardar la foto y de llamar a la AI, que el sub esté en al menos una obra activa (por tarea o como sub; no cuentan terminadas ni canceladas). Si escoge obra, tiene que ser una de las suyas activas. Si no cumple, sale el error 403 y no se gasta nada. En la pantalla del sub, "Foto del ticket" ya no ofrece obras terminadas.
