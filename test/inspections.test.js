@@ -92,7 +92,7 @@ test('al aprobar el permiso la app pregunta las inspecciones y las pone entre lo
     assert.equal(frow.parent_id, p.id); assert.equal(frow.date, '2026-12-15'); assert.equal(frow.status, 'programada');
     // Al principio y otra con nombre propio.
     assert.equal((await owner.post(`/api/jobs/${j.id}/inspections`, { items: [{ type: 'otra', name: 'Pre-construction meeting', after_task_id: 0 }] })).status, 200);
-    assert.equal((await owner.get(`/api/jobs/${j.id}`)).body.tasks[0].title, 'Pre-construction meeting');
+    assert.equal((await owner.get(`/api/jobs/${j.id}`)).body.tasks.find(t => t.status !== 'hecho').title /* v2.42.2: done tasks are listed first, by date */, 'Pre-construction meeting');
     assert.equal((await owner.post(`/api/jobs/${j.id}/inspections`, { items: [{ type: 'otra' }] })).status, 400);
     assert.equal((await sub.get(`/api/jobs/${j.id}/inspection-plan`)).status, 403);
     assert.equal((await sub.post(`/api/jobs/${j.id}/inspections`, { items: [{ type: 'final' }] })).status, 403);

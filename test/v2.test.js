@@ -48,7 +48,8 @@ const JPG = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, '..
 test('reporte diario del PM, nota del día, ficha mensual, evaluación y calificación del cliente', async () => {
   const { srv, owner, pm, job, cli } = await start();
   try {
-    const t0 = await pm.post(`/api/jobs/${job.id}/tasks`, { title: 'Colar base', planned_date: '2026-11-18' }); const t = t0.body;
+    const plannedDate = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+    const t0 = await pm.post(`/api/jobs/${job.id}/tasks`, { title: 'Colar base', planned_date: plannedDate }); const t = t0.body;
     await pm.put(`/api/tasks/${t.id}`, { status: 'hecho' });
     await pm.post(`/api/jobs/${job.id}/logs`, { client_notes: 'Se coló la base' });
     assert.equal((await pm.post('/api/pm/notes', { did: '' })).status, 400);
@@ -62,7 +63,7 @@ test('reporte diario del PM, nota del día, ficha mensual, evaluación y calific
     assert.equal((await pm.get(`/api/pm/${all.pms[0].id}/scorecard`)).status, 403, 'el PM no ve su ficha de calificación');
     // Cliente califica al terminar
     assert.equal((await cli.post(`/api/jobs/${job.id}/rating`, { stars: 5 })).status, 400, 'todavía no termina');
-    await owner.put(`/api/jobs/${job.id}`, { status: 'terminado', end_date: '2026-11-30', completed_date: new Date().toISOString().slice(0, 10), reason: 'Terminado' });
+    await owner.put(`/api/jobs/${job.id}`, { status: 'terminado', end_date: plannedDate, completed_date: new Date().toISOString().slice(0, 10), reason: 'Terminado' });
     assert.equal((await cli.post(`/api/jobs/${job.id}/rating`, { stars: 5, comment: 'Excelente' })).status, 200);
     await owner.post(`/api/pm/${all.pms[0].id}/review`, { score: 4, comments: 'Buen trabajo, comunicar antes los atrasos' });
     const sc = (await owner.get(`/api/pm/${all.pms[0].id}/scorecard`)).body;

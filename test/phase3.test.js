@@ -152,8 +152,10 @@ test('pasa una inspección: aviso al cliente y a los subs con lo que sigue', asy
   const next = tasks.slice(idx + 1).find(t => !/Inspecci/.test(t.title));
   await g.put(`/api/tasks/${next.id}`, { assignee_id: pedroId, planned_date: '2026-12-01' });
   const before = notes(pedroId).length;
-  const r = await g.put(`/api/tasks/${insp.id}`, { status: 'hecho' });
-  assert.equal(r.data.inspection.client, true);
+  // v2.43: an inspection is never passed in silence; "Done" has to say it passed (before, a plain "Done" counted as passed).
+  assert.equal((await g.put(`/api/tasks/${insp.id}`, { status: 'hecho' })).status, 409, 'sin resultado no se cierra');
+  const r = await g.put(`/api/tasks/${insp.id}`, { status: 'hecho', inspection_result: 'paso' });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.inspection.client, true);
   assert.equal(r.data.inspection.next[0].id, next.id);
   const pn = notes(pedroId).slice(before);
   assert.ok(pn.some(n => n.title.startsWith('Ya puede seguir') && n.body.includes('12/01')), 'al que sigue: "Ya puede seguir" con su fecha');
@@ -161,7 +163,7 @@ test('pasa una inspección: aviso al cliente y a los subs con lo que sigue', asy
   const u = server.db.prepare("SELECT data FROM client_updates WHERE job_id=? ORDER BY id DESC LIMIT 1").get(job);
   assert.equal(JSON.parse(u.data).status, 'inspeccion');
   const all = notes(cliId).length;
-  await g.put(`/api/tasks/${insp.id}`, { status: 'pendiente' }); await g.put(`/api/tasks/${insp.id}`, { status: 'hecho' });
+  await g.put(`/api/tasks/${insp.id}`, { status: 'pendiente' }); await g.put(`/api/tasks/${insp.id}`, { status: 'hecho', inspection_result: 'paso' });
   assert.equal(notes(cliId).length, all, 'se avisa una sola vez');
   // Desde Permisos: aprobar la inspección también avisa.
   const pid = (await g.post(`/api/jobs/${job}/inspections`, { items: [{ type: 'final', after_task_id: next.id }] })).data.created[0].permit_id;

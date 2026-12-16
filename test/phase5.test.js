@@ -86,13 +86,15 @@ test('no pasó: motivo, reinspección, tarea para corregir y aviso; luego pasó'
   assert.deepEqual([re.status, re.date, re.attempt, re.reinspect_of, re.task_id], ['programada', '2026-11-19', 2, pid, insp.id]);
   const ts = await T(); const ii = ts.findIndex(t => t.id === insp.id);
   assert.equal(ts[ii - 1].id, f.fix_task_id, 'la corrección va justo antes de la inspección');
-  assert.match(ts[ii - 1].title, /Corregir para reinspección: Código nuevo/);
+  assert.match(ts[ii - 1].title, /Fix before reinspection: Código nuevo/); // v2.42: written in English (was "Corregir para reinspección")
+  assert.match(re.name, /^Reinspection: /); assert.doesNotMatch(re.name, /^Reinspection: (Inspection|Inspección):/);
   assert.equal(ts[ii].planned_date, '2026-11-19');
   assert.ok(notes(jackId).some(n => /No pasó la inspección/.test(n.title) && /cable UF/.test(n.body)), 'aviso al otro dueño');
   assert.equal((await g.post(`/api/permits/${pid}/result`, { result: 'paso' })).status, 400, 'la que no pasó no se cambia; se usa su reinspección');
   const ok = (await jack.post(`/api/permits/${f.reinspection_id}/result`, { result: 'paso', date: '2026-11-19' })).data;
   assert.equal(ok.result, 'paso');
   assert.equal((await T()).find(t => t.id === insp.id).status, 'hecho');
+  assert.equal((await T()).find(t => t.id === f.fix_task_id).status, 'hecho', 'v2.42.1: al pasar la reinspección, la tarea de corregir queda hecha (ya no sale en pendientes)');
   // Ya no hay freno: se puede empezar el cielo.
   assert.equal((await pedro.put(`/api/tasks/${cielo.id}`, { status: 'en_progreso' })).status, 200);
 });
@@ -116,4 +118,19 @@ test('inspección sin resultado: pendiente en Inicio y aviso una sola vez despu�
   assert.ok(I.tick(server.db, morning) >= 1);
   assert.equal(I.tick(server.db, morning), 0, 'una sola vez');
   assert.ok(notes(jackId).some(n => /sin resultado/.test(n.title)));
+});
+
+test('v2.39.4: si se quitan todos los puntos del rough-in, la lista no vuelve a salir sola', async () => {
+  const j2 = (await g.post('/api/jobs', { template: 'base', client_name: 'Sin rough', project_type: 'patio_cover', status: 'activo', start_date: '2026-11-02' })).data.id;
+  await g.post(`/api/jobs/${j2}/subs`, { name: 'Luis', user_id: luisId, agreed_cents: 100000, trades: ['electricidad'] });
+  const r1 = (await g.get(`/api/jobs/${j2}/roughin`)).data;
+  assert.ok(r1.items.length >= 1, 'sale la lista sugerida');
+  // Uno a N/A y luego todos borrados
+  assert.equal((await g.post(`/api/roughin/${r1.items[0].id}/na`, { reason: 'No lleva' })).status, 200);
+  for (const it of r1.items) assert.equal((await g.del(`/api/roughin/${it.id}`)).status, 200);
+  const r2 = (await g.get(`/api/jobs/${j2}/roughin`)).data;
+  assert.equal(r2.items.length, 0, 'queda vacía, no se vuelven a poner los puntos');
+  // Se puede volver a agregar a mano
+  assert.equal((await g.post(`/api/jobs/${j2}/roughin`, { label: 'Conduit nuevo', trade: 'electricidad' })).status, 200);
+  assert.equal((await g.get(`/api/jobs/${j2}/roughin`)).data.items.length, 1);
 });

@@ -51,6 +51,84 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.43.0: inspecciones con resultado, pagos a subs ligados e historial de tareas
+
+Se ve igual que antes; solo se cerraron huecos. "Hecho" en una inspección pregunta si pasó. Todo pago a sub cuenta para su sub y lo aprueban los dos dueños, también desde Gastos; los pagos sueltos se ligan en la pestaña Subs. El botón 🕘 de cada tarea dice quién la cambió y cuándo.
+
+## Nuevo en v2.42.2: tareas hechas con fecha, orden por fecha y rough-in
+
+El plan de trabajo de la AI sale en inglés (en español se ve traducido). Al marcar una tarea hecha se pregunta qué día se terminó; la lista enseña primero lo hecho por fecha y luego lo que falta en el orden del plan. La lista de rough-in se llena sola una sola vez por obra.
+
+## Nuevo en v2.42.1: reinspecciones
+
+Al pasar una reinspección, las tareas de "corregir" de esa inspección quedan hechas y salen de pendientes; el intento que falló se esconde (la que pasó dice qué falló). Los nombres de reinspección quedan en inglés. Al arrancar, la app arregla las que ya pasaron antes de esta versión.
+
+## Nuevo en v2.42.0: la app está escrita en inglés
+
+- **El original es inglés:** las pantallas (`t('English text')` en `public/app.js`, `app2.js`, `help.js`), los mensajes del servidor (`fail(400, 'English message')`), la ayuda y el manual del agente.
+- **El español:** sale de `public/i18n.js` (`ES_DICT`, inglés → español) y, para los mensajes del servidor, de `lib/i18n.js`. Quien tiene la app en español la ve igual que antes.
+- **Texto nuevo sin español:** la app lo manda a traducir una sola vez con la clave de AI (`ANTHROPIC_API_KEY`) y lo guarda en la base (`/api/ui-translate`). Solo se traducen textos que de verdad están en el código. Sin clave, sale en inglés.
+- **Para agregar un texto nuevo:** escríbalo en inglés con `t('...')`. Si quiere controlar el español, agréguelo a `ES_DICT`; si no, lo traduce la AI. Cuando la misma palabra en inglés lleva distinto español (por ejemplo "Done" = Hecho / Hecha), se usa `t('Done#hecha')`: lo de `#` nunca se ve en inglés.
+- **Lo que escribe la gente** (casos, notas, mensajes, y ahora nombres y notas de tareas y descripción de gastos) se muestra traducido al idioma de quien lo lee. El original siempre se guarda.
+
+## Nuevo en v2.41.1: tareas que ya no se repiten
+
+El plan de trabajo, la plantilla y las inspecciones ya no ponen otra vez una tarea que ya está en la obra con el mismo nombre. Si la obra ya tiene tareas, el plan viene en "Reemplazar". Para limpiar las que ya están repetidas, toque "🧹 Quitar N tareas repetidas" en la obra.
+
+## Nuevo en v2.41.0: borrar usuarios y encontrar repetidos
+
+En Equipo, el botón 🗑 borra a una persona que nunca se usó. Si ya tiene historial (obras, gastos, fotos, horas, cambios), no se borra nada: se le quita el acceso y deja de salir en la lista. A los dueños y a uno mismo no se les borra. Los usuarios con el mismo nombre o teléfono salen marcados "⚠️ ¿Repetido?", y al crear a alguien con un nombre que ya existe la app pregunta primero. Cada borrado queda en el historial de cambios.
+
+## Nuevo en v2.40.1: formulario de nuevo usuario según el rol
+
+Equipo → + Usuario ahora pide solo lo que va con el rol escogido: Trabajador / Sub (oficio, trades, cómo se le paga), Project manager (límites y Ventas), Dueño (Ventas). Cliente, vendedor, oficina y contadora: solo nombre, usuario, teléfono e idioma. Debajo del rol se explica qué ve esa persona.
+
+## Nuevo en v2.40.0: "Lo que se usó" en cada obra
+
+**Base de datos:** migración **048** (`lib/migrations/048_job_used.js`). Es aditiva: solo crea la tabla `job_used`. Es reversible: `down()` quita la tabla, pero se niega si ya tiene renglones. El esquema pasa a '48'.
+- La rama de descuentos (2.36.0) también usaba un número de migración. Al juntarla hay que pasarla a **049**.
+
+**Servidor:** `lib/used.js`
+- `GET/POST /api/jobs/:id/used`, `PUT/DELETE /api/used/:id`, `GET /api/used/:id/photo`, `GET /api/jobs/:id/used/pdf` y `GET /api/used-search`.
+- **Nunca lleva precios.**
+- Quién puede qué:
+  - Dueños y PM (en sus obras): todo.
+  - Contadora y agentes: solo ver.
+  - El sub: ve y agrega lo suyo, y lo que agrega queda a nombre de su entrada de sub.
+  - El cliente: ve solo lo marcado 👁.
+- Las sugerencias salen de los artículos de los tickets ya guardados de la obra. Un mismo artículo no se puede pasar dos veces.
+
+**PDF:** `printouts.usedPdf` arma "Materiales de su proyecto" con la ficha del catálogo, "lo que se usó" marcado 👁 y las garantías de fábrica. `pdf.js` tiene la opción `noAmount` para tablas sin importe.
+
+**Pantalla:**
+- La tarjeta va en la pestaña Materiales (dueño y PM), en la obra del sub y en el portal del cliente.
+- Hay una página nueva, `#/usado`, para buscar; está en el grupo Materiales y papeles.
+- En la tarjeta de entrega, la app avisa si la ficha está vacía.
+
+## Nuevo en v2.39.5: invoices de sub desde el escáner y PDF más confiables
+
+**¿Qué es?**
+- La tarjeta del ticket escaneado tiene dos opciones: "🧾 Ticket de compra (gasto)" o "👷 Invoice de un sub". La ven dueños, PMs y oficina.
+- Si la AI dice que es un invoice y el proveedor coincide con un sub de la obra, la opción de invoice y el sub vienen marcados.
+- Al tocar "Mandar como invoice del sub" se llama a `POST /api/scans/:id/sub-invoice`:
+  - crea el invoice a nombre del sub, con los mismos pasos que `POST /api/sub-invoices`;
+  - los renglones salen del ticket (o un solo renglón con el total) y el PDF o la foto va adjunto;
+  - el escaneo queda descartado (`why='subinv'`).
+- Sigue "enviado": quien lo mandó no lo aprueba, lo aprueba el otro dueño. Solo entonces es gasto del sub.
+
+**PDF**
+- Se acepta un PDF aunque traiga bytes antes de `%PDF-`. Se revisa en `scan.js`, `api.js` y `receipts.js`.
+- Si el teléfono no dice el tipo de archivo (pasa al escogerlo desde Drive o Archivos), se reconoce por el nombre `.pdf`.
+- Para un PDF, Claude tiene 120 s y 8000 tokens (antes 60 s y 4000).
+- Si no se pudo leer, la tarjeta muestra el motivo.
+- El recibo de un gasto escrito a mano acepta PDF.
+
+## Nuevo en v2.39.4: arreglos del rough-in
+
+- **La lista vacía volvía a llenarse:** al quedar vacía, `ensure()` creía que era una obra nueva y volvía a poner los puntos sugeridos. Ahora, si en el historial hay un "borrar rough-in" de esa obra, no la vuelve a llenar. No hay migración.
+- **"Ya se puede cerrar" con fotos pendientes:** ahora solo sale si no falta nada. Si las tareas de cerrar ya están hechas y faltan fotos, sale un aviso naranja.
+- **En el teléfono:** los botones de cada renglón van abajo del texto.
+
 ## Nuevo en v2.39.3: el plan de trabajo lee un documento ya guardado
 
 - **Plantilla o AI:** en la ventana hay una lista nueva, "Usar un documento que ya está en la obra", con los PDF y fotos de `job_docs`. Primero salen estimados e invoices, y si hay uno viene marcado.

@@ -1,5 +1,6 @@
 'use strict';
-// Verifica que todo texto de la interfaz y del servidor tenga traducción al inglés.
+// v2.42: the app is written in English. Every screen text must have its Spanish (ES_DICT),
+// with the same {placeholders}. (Before v2.42 it was the other way around: Spanish original, English translation.)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,27 +12,32 @@ const C = require('../lib/catalog');
 const root = path.join(__dirname, '..');
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(root, 'public/i18n.js'), 'utf8'), sandbox);
-const EN = sandbox.window.EN_DICT;
+const ES = sandbox.window.ES_DICT;
 
-test('cada texto de la interfaz tiene inglés', () => {
-  const js = ['public/app.js', 'public/app2.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
-  const keys = [...new Set([...js.matchAll(/\b(?:t\(|tl\(\w+, )'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]))];
-  const missing = keys.filter(k => !(k in EN));
-  assert.deepEqual(missing, [], 'Faltan traducciones');
-  for (const k of keys) {
+test('cada texto de la interfaz tiene español (el original es inglés)', () => {
+  const js = ['public/app.js', 'public/app2.js', 'public/help.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+  const keys = [...new Set([...js.matchAll(/\b(?:t\(|tl\([A-Za-z_.$]+(?:\.[A-Za-z_]+)?,\s*)'((?:[^'\\\n]|\\.)*)'/g)].map(m => vm.runInNewContext("'" + m[1] + "'")))];
+  assert.ok(keys.length > 2500);
+  const missing = keys.filter(k => !(k in ES) && k !== 'English text'); // 'English text' is in a comment
+  assert.deepEqual(missing, [], 'Faltan traducciones al español');
+  for (const k of keys.filter(x => x in ES)) {
     const ph = s => (s.match(/\{\w+\}/g) || []).sort().join();
-    assert.equal(ph(EN[k]), ph(k), `Los {marcadores} no coinciden en: ${k}`);
+    assert.equal(ph(ES[k]), ph(k), `Los {marcadores} no coinciden en: ${k}`);
   }
 });
 
-test('cada mensaje de error del servidor tiene inglés', () => {
-  const src = ['lib/api.js', 'server.js', 'lib/sales.js', 'lib/plan.js', 'lib/materials.js', 'lib/board.js', 'lib/pmreport.js', 'lib/recover.js', 'lib/lines.js', 'lib/importer.js', 'lib/agents.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
-  const plain = [...src.matchAll(/(?:fail\(\d+, |HttpError\(\d+, |error: )'([^']+)'/g)].map(m => m[1]);
-  for (const m of new Set(plain)) assert.ok(MESSAGES[m], `Sin traducción: ${m}`);
-  const labels = [...src.matchAll(/\b(?:need|needDate|cents|oneOf|date)\([^()]*?'([^']+)'(?:, \d+)?(?:, \{[^}]*\})?\)/g)].map(m => m[1]);
-  for (const l of new Set(labels)) assert.ok(LABELS[l], `Etiqueta sin traducción: ${l}`);
-  assert.equal(translateError('Falta: nombre del cliente', 'en'), 'Missing: client name');
-  assert.equal(translateError('Falta: nombre del cliente', 'es'), 'Falta: nombre del cliente');
+test('cada mensaje de error del servidor tiene español (el original es inglés)', () => {
+  const lib = fs.readdirSync(path.join(root, 'lib')).filter(f => f.endsWith('.js') && f !== 'i18n.js').map(f => 'lib/' + f);
+  const src = ['server.js', ...lib].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+  const plain = [...src.matchAll(/(?:fail\(\d+, |HttpError\(\d+, |error: )'((?:[^'\\\n]|\\.)+)'/g)].map(m => vm.runInNewContext("'" + m[1] + "'"));
+  assert.ok(plain.length > 500);
+  const noEs = [...new Set(plain)].filter(m => translateError(m, 'es') === m && !['Use POST', 'date', 'price'].includes(m)); // date/price: import row errors, translated on screen
+  assert.deepEqual(noEs, [], 'Mensajes sin español');
+  const spanish = [...new Set(plain)].filter(m => /[áéíóúñ¿¡]/.test(m));
+  assert.deepEqual(spanish, [], 'Mensajes que siguen escritos en español');
+  assert.equal(translateError('Missing: client name', 'es'), 'Falta: nombre del cliente');
+  assert.equal(translateError('Missing: client name', 'en'), 'Missing: client name');
+  assert.equal(translateError('Falta: nombre del cliente', 'en'), 'Missing: client name', 'lo viejo en español también se entiende');
 });
 
 test('catálogo y plantillas en los dos idiomas', () => {

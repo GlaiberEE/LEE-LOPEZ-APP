@@ -32,7 +32,7 @@ function parseCookies(h) {
 function readBody(req, limit = 12 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > limit) { reject(new HttpError(413, 'Archivo demasiado grande')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new HttpError(413, 'File too large')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
@@ -62,7 +62,7 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
     // Idioma de quien usa la app: lo envía la interfaz en cada petición.
     let lang = req.headers['x-lang'] === 'en' ? 'en' : 'es';
     const json = (status, obj) => {
-      if (obj && obj.error) obj = { ...obj, error: translateError(obj.error, lang) };
+      if (obj && obj.error) obj = { ...obj, error: lang === 'es' && obj.text_es ? obj.text_es : translateError(obj.error, lang) };
       return send(status, JSON.stringify(obj), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     };
     try {
@@ -82,7 +82,7 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
         SMS.inbound(X.db, params);
         return send(200, '<?xml version="1.0" encoding="UTF-8"?><Response></Response>', { 'Content-Type': 'text/xml; charset=utf-8' });
       }
-      if (url.pathname.startsWith('/.well-known/oauth')) return json(404, { error: 'No encontrado' });
+      if (url.pathname.startsWith('/.well-known/oauth')) return json(404, { error: 'Not found' });
       // --- conector MCP para agentes de AI (Grok y otros) ---
       const mcpM = /^\/mcp(?:\/([A-Za-z0-9_-]+))?\/?$/.exec(url.pathname);
       if (mcpM) {
@@ -93,18 +93,18 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
       // Agentes (bots de AI): entran con una llave "Authorization: Bearer eek_<empresa>_…". La llave decide la empresa.
       const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
       const want = bearer ? AG.companyOfKey(bearer[1]) : (url.searchParams.get('co') || req.headers['x-company'] || cookies.ee_co);
-      if (bearer && !companies.has(want)) return json(401, { error: 'Llave inválida' });
+      if (bearer && !companies.has(want)) return json(401, { error: 'Invalid key' });
       const C = companies.get(want) || companies.get(first);
       const db = C.db, table = C.table;
       const token = bearer ? null : cookies[cookieName(C.key)];
       let user = A.sessionUser(db, token);
       if (bearer) {
         const k = AG.userForKey(db, bearer[1]);
-        if (!k) return json(401, { error: 'Llave inválida' });
-        if (!AG.rateOk(k.keyId)) return json(429, { error: 'Demasiadas peticiones. Espere un minuto.' });
-        if (req.method !== 'GET' && !k.canWrite) return json(403, { error: 'Esta llave es solo de lectura' });
+        if (!k) return json(401, { error: 'Invalid key' });
+        if (!AG.rateOk(k.keyId)) return json(429, { error: 'Too many requests. Wait a minute.' });
+        if (req.method !== 'GET' && !k.canWrite) return json(403, { error: 'This key is read-only' });
         if (/^\/api\/(login|logout|setup|recover|me\/|companies|agents|agent-keys|settings|import)/.test(url.pathname) || (/^\/api\/users/.test(url.pathname) && req.method !== 'GET'))
-          return json(403, { error: 'Esto no es parte de sus herramientas' });
+          return json(403, { error: 'This is not part of your tools' });
         user = { ...k.user, viaKey: true };
       }
       // Dirección pública de la app (para los enlaces que se mandan por texto, como la encuesta del cliente).
@@ -134,18 +134,18 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
       // --- API ---
       if (url.pathname.startsWith('/api/')) {
         const route = table.find(r => r.method === req.method && r.re.test(url.pathname));
-        if (!route && !url.pathname.startsWith('/api/companies')) return json(404, { error: 'Ruta no encontrada' });
+        if (!route && !url.pathname.startsWith('/api/companies')) return json(404, { error: 'Route not found' });
         if (req.method !== 'GET') {
           // Protección contra peticiones desde otros sitios (CSRF).
           const origin = req.headers.origin;
           let originHost = null; try { originHost = origin ? new URL(origin).host : null; } catch { originHost = 'invalid'; }
-          if (origin && originHost !== req.headers.host) return json(403, { error: 'Origen no permitido' });
-          if (!String(req.headers['content-type'] || '').startsWith('application/json')) return json(415, { error: 'Se requiere JSON' });
+          if (origin && originHost !== req.headers.host) return json(403, { error: 'Origin not allowed' });
+          if (!String(req.headers['content-type'] || '').startsWith('application/json')) return json(415, { error: 'JSON required' });
         }
         let body = {};
         if (req.method !== 'GET') {
           const raw = await readBody(req, url.pathname === '/api/backups/upload' ? 160 * 1024 * 1024 : /^\/api\/(jobs\/\d+\/docs|job-docs\/\d+)$/.test(url.pathname) ? 36 * 1024 * 1024 : undefined);
-          try { body = raw ? JSON.parse(raw) : {}; } catch { return json(400, { error: 'JSON inválido' }); }
+          try { body = raw ? JSON.parse(raw) : {}; } catch { return json(400, { error: 'Invalid JSON' }); }
           if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
         }
         const setCookies = [];
@@ -155,16 +155,16 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
             return { key: c.key, name: c.name, current: c.key === C.key, signed_in: !!u, empty: !X.db.prepare("SELECT 1 FROM users WHERE role='owner' AND active=1").get() }; }));
         }
         if (url.pathname === '/api/companies/switch' && req.method === 'POST') {
-          const k = String(body.key || ''); if (!companies.has(k)) return json(404, { error: 'No encontrado' });
+          const k = String(body.key || ''); if (!companies.has(k)) return json(404, { error: 'Not found' });
           res.writeHead(200, { ...SECURITY_HEADERS, 'Set-Cookie': `ee_co=${k}; Path=/; SameSite=Strict; Max-Age=${400 * 86400}${secureCookies ? '; Secure' : ''}`, 'Content-Type': 'application/json; charset=utf-8' });
           return res.end(JSON.stringify({ ok: true }));
         }
         const am = /^\/api\/companies\/([a-z0-9-]+)\/activate$/.exec(url.pathname);
         if (am && req.method === 'POST') {
           // Un dueño activa otra empresa: se copian los dueños (mismo usuario y contraseña) a la empresa vacía.
-          if (!user || user.role !== 'owner') return json(403, { error: 'Esto solo lo pueden hacer los dueños' });
-          const X = companies.get(am[1]); if (!X) return json(404, { error: 'No encontrado' });
-          if (X.db.prepare("SELECT 1 FROM users WHERE role='owner'").get()) return json(400, { error: 'Esa empresa ya tiene dueños' });
+          if (!user || user.role !== 'owner') return json(403, { error: 'Only the owners can do this' });
+          const X = companies.get(am[1]); if (!X) return json(404, { error: 'Not found' });
+          if (X.db.prepare("SELECT 1 FROM users WHERE role='owner'").get()) return json(400, { error: 'That company already has owners' });
           const ins = X.db.prepare("INSERT INTO users(name,username,pass_hash,role,phone,lang,totp_secret,active) VALUES(?,?,?,'owner',?,?,?,1)");
           for (const o of db.prepare("SELECT * FROM users WHERE role='owner' AND active=1").all()) ins.run(o.name, o.username, o.pass_hash, o.phone || '', o.lang || 'es', o.totp_secret || null);
           const me = X.db.prepare('SELECT id FROM users WHERE username=?').get(user.username);
@@ -180,7 +180,7 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
           setCookie: s => { setCookies.push(`${cookieName(C.key)}=${s.token}; ${cookieBase}; Max-Age=${maxAge(s)}`); },
           clearCookie: () => { for (const c of list) setCookies.push(`${cookieName(c.key)}=; ${cookieBase}; Max-Age=0`); },
         };
-        if (!route) return json(404, { error: 'Ruta no encontrada' });
+        if (!route) return json(404, { error: 'Route not found' });
         let result;
         try { result = await route.handler(ctx); } catch (e) {
           // Entrar: si el usuario no es de esta empresa pero sí de otra (por ejemplo, un sub que solo trabaja con JKL), entra a esa.
@@ -255,7 +255,7 @@ function createServer({ dataDir, secureCookies = false, scanExtractor, planAI, s
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { ...(e.extra || {}), error: e.message });
       console.error('[error]', e);
-      return json(500, { error: 'Error interno. Revise la ventana del servidor.' });
+      return json(500, { error: 'Internal error. Check the server window.' });
     }
   });
 

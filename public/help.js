@@ -62,13 +62,15 @@ const HELP = [
   // ---------- dueños ----------
   { id: 'start', roles: ['owner'], icon: '🚀', screens: ['#/', '#/equipo'],
     es: ['Primeros pasos', [
-      'Equipo y accesos → "+ Usuario": cree a su socio (Dueño), PMs, vendedores, subs y clientes. Ponga teléfono, oficio e idioma.',
+      'Equipo y accesos → "+ Usuario": cree a su socio (Dueño), PMs, vendedores, subs y clientes. Escoja primero el rol: el formulario solo pide lo que va con ese rol (oficio y pago para subs, límites para el PM).',
+      'Para quitar a alguien, toque 🗑 en su renglón: si nunca se usó se borra; si ya tiene historial se le quita el acceso (no se pierde nada). Los repetidos salen con "⚠️ ¿Repetido?".',
       'Usted no inventa contraseñas: al tocar "Crear y mandar acceso", la app hace una temporal (vale 7 días) y le enseña el mensaje para mandarlo por texto o WhatsApp con el enlace y el usuario. La persona pone su propia contraseña al entrar.',
       'Si alguien nuevo toca "No tengo usuario: pedir acceso" en la pantalla de entrada, le sale en Inicio con el botón "Crear usuario" ya lleno con su nombre y teléfono.',
       'Inicio le muestra lo pendiente: autorizaciones, margen bajo, prospectos, tickets por asignar, presupuestos al límite.',
       'Inicio → Hoy en las obras le muestra cada obra: qué paso va ahora, cuál sigue y qué sub sigue.']],
     en: ['Getting started', [
-      'Team and access → "+ User": create your partner (Owner), PMs, salespeople, subs and clients. Add phone, trade and language.',
+      'Team and access → "+ User": create your partner (Owner), PMs, salespeople, subs and clients. Pick the role first: the form only asks for what goes with that role (trade and pay for subs, limits for the PM).',
+      'To remove someone, tap 🗑 on their row: if they were never used they are deleted; if they have history their access is removed (nothing is lost). Repeated people show "⚠️ Repeated?".',
       'You don\'t make up passwords: when you tap "Create and send access", the app makes a temporary one (valid 7 days) and shows the message to send by text or WhatsApp with the link and username. The person sets their own password when they log in.',
       'If someone new taps "I don\'t have a user: request access" on the login screen, it shows on Home with a "Create user" button already filled with their name and phone.',
       'Home shows what is pending: approvals, low margin, leads, receipts to assign, budgets at the limit.',
@@ -146,6 +148,8 @@ const HELP = [
       'Ticket con cosas de varios trades u obras: toque "📋 Dividir por artículo" y escoja la obra y la partida (trade) de cada artículo. La app los junta y reparte el impuesto.',
       'Botón verde "Escanear": tome foto del ticket (o varios) o suba un PDF.',
       'Sub: para escanear tickets tiene que estar en al menos una obra activa (así no se gasta la lectura en tickets sin obra). Si no tiene, pídale al dueño que lo agregue.',
+      '¿Es un invoice de un sub? En la tarjeta del ticket escoja "👷 Invoice de un sub" (la app lo marca sola si reconoce el nombre del sub), escoja el sub y toque "Mandar como invoice del sub". Queda esperando y lo aprueba el otro dueño; no se guarda como gasto para no contarlo dos veces.',
+      'PDF: también se pueden escanear PDF (hasta 8 MB) y poner un PDF como recibo de un gasto escrito a mano. Si la app no lo puede leer, la tarjeta dice por qué.',
       'Tickets repetidos: si la misma foto o el mismo ticket ya se escaneó o ya está guardado, sale "⚠️ Posible ticket repetido". La misma foto no se vuelve a leer. Al guardar, la app pregunta; si de verdad es otro ticket, toque "Sí, es otro ticket: guardar". Si no, descártelo.',
       'La foto se guarda en "modo escáner": la app recorta el fondo (mesa, mano, carro) y la deja en blanco y negro como hoja escaneada. Se lee igual o mejor y pesa mucho menos. Tip: ponga el ticket sobre algo oscuro y tómelo derecho.',
       'La app lee tienda, fecha, total e impuesto y lo pone en la obra correcta (por el código de obra, la dirección o el cliente) y en su partida cuando es clara.',
@@ -166,6 +170,8 @@ const HELP = [
       'Receipt with items for several trades or jobs: tap "📋 Split by item" and choose the job and line item (trade) for each item. The app combines them and splits the tax.',
       'Green "Scan" button: take a photo of the receipt (or several) or upload a PDF.',
       'Sub: to scan receipts you must be on at least one active job (so reading is not spent on receipts with no job). If you are not, ask the owner to add you.',
+      'Is it an invoice from a sub? On the receipt card choose "👷 Invoice from a sub" (the app picks it by itself if it recognizes the sub\'s name), choose the sub and tap "Send as the sub\'s invoice". It waits and the other owner approves it; it is not saved as an expense, so it is not counted twice.',
+      'PDF: you can also scan PDFs (up to 8 MB) and attach a PDF as the receipt of a typed-in expense. If the app cannot read it, the card says why.',
       'Duplicate receipts: if the same photo or the same receipt was already scanned or saved, you see "⚠️ Possible duplicate receipt". The same photo is not read again. When you save, the app asks; if it really is a different receipt, tap "Yes, it\'s a different receipt: save". If not, discard it.',
       'The photo is saved in "scanner mode": the app trims the background (table, hand, truck) and turns it black and white like a scanned page. It reads the same or better and is much smaller. Tip: put the receipt on something dark and shoot it straight on.',
       'The app reads store, date, total and tax and files it to the right job (by job code, address or client) and its line item when clear.',
@@ -459,6 +465,25 @@ const HELP = [
       '"+ New inspection": enter the name (English is optional), the stage (pre-pour, rough, finals or others) and, if you know it, which trade it usually follows. From then on it shows up in each job\'s question, in its place between trades.',
       'Also when adding one with "+ Other inspection" on a job: leave "📌 Add it to the list" checked and next time it shows up on its own.',
       'Owners, project managers and sales can add them. Removing one from the list: the owner or whoever added it; jobs that already have it do not change.']] },
+  { id: 'used', roles: ['owner', 'pm', 'worker', 'client'], icon: '📋', screens: ['#/obra', '#/usado', '#/'],
+    es: ['Lo que se usó: marca, modelo y color de cada cosa', [
+      'En cada obra, pestaña Materiales → "📋 Lo que se usó": qué es, dónde quedó, marca, modelo, color, acabado, número de artículo, tienda, cantidad y qué sub lo puso. Nunca lleva precios.',
+      'Tome foto de la etiqueta o la caja: es lo que más ayuda años después para igualar el color o el modelo.',
+      'Abajo salen los artículos de los tickets de esa obra: toque ➕ para pasar a la ficha solo lo que importa (el stain, las tejas, las luces), no los tornillos.',
+      '👁 = lo ve el cliente en su app y sale en su PDF. 🔒 = solo ustedes. "🖨️ PDF para el cliente" hace la hoja "Materiales de su proyecto" para dársela al terminar.',
+      'Para buscar en todas las obras: Materiales y papeles → "🔎 Buscar lo que se usó" (por ejemplo "stain Witt" o "tejas charcoal").',
+      'Sub: en su obra anote lo que usted instaló y tome foto de la etiqueta. Solo ve y cambia lo suyo.',
+      'Cliente: en su proyecto, "Materiales de su proyecto" y "Bajar PDF".',
+      'Antes de entregar la obra, si la ficha está vacía, la app se lo recuerda.']],
+    en: ['What was used: brand, model and color of everything', [
+      'On each job, Materials tab → "📋 What was used": what it is, where it went, brand, model, color, finish, item number, store, quantity and which sub installed it. Never includes prices.',
+      'Take a photo of the label or box: it is what helps most years later to match the color or model.',
+      'Below are the items from that job\'s receipts: tap ➕ to bring over only what matters (the stain, the shingles, the lights), not the screws.',
+      '👁 = the client sees it in their app and on their PDF. 🔒 = only you. "🖨️ PDF for the client" makes the "Materials for your project" sheet to hand over at the end.',
+      'To search every job: Materials and paperwork → "🔎 Search what was used" (for example "stain Witt" or "charcoal shingles").',
+      'Sub: on your job, note what you installed and take a photo of the label. You only see and change your own.',
+      'Client: on your project, "Materials for your project" and "Download PDF".',
+      'Before handing over the job, if the sheet is empty, the app reminds you.']] },
   { id: 'materials', roles: ['owner', 'pm', 'sales', 'client'], icon: '🎨', screens: ['#/materiales', '#/obra'],
     es: ['Materiales, colores y galería', [
       'Materiales: busque por nombre, color o marca; cada material tiene foto de cerca y fotos de trabajos terminados.',
@@ -890,7 +915,7 @@ async function viewHelp(app, from) {
   const all = helpFor(ME).map((h, i) => ({ h, i })).sort((a, b) => (ME.role !== 'owner' ? a.h.roles.length - b.h.roles.length : 0) || a.i - b.i).map(x => x.h);
   const PFX = [[/^(Sub|Sub \/ trabajador):/i, ['worker']], [/^(Cliente|Client):/i, ['client']], [/^(Dueño o PM|Owner or PM):/i, ['owner', 'pm']], [/^PM:/, ['pm']]];
   const mine = s => { const p = PFX.find(([re]) => re.test(s)); return !p || p[1].includes(ME.role); };
-  const L2 = h => { const [title, steps] = h[LANG === 'en' ? 'en' : 'es']; return [title, steps.filter(mine)]; };
+  const L2 = h => { const [title, steps] = h[LANG === 'en' ? 'en' : 'es'] || h.en; /* English is the original; Spanish if there is one */ return [title, steps.filter(mine)]; };
   const base = !from ? '' : from === 'inicio' ? '#/' : '#/' + String(from).split('/')[0];
   const here = base ? all.filter(h => h.screens.some(s => s === base || (s !== '#/' && base.startsWith(s)))) : [];
   // Lo que se busca: el tema en los dos idiomas (así "receipt" o "recibo" encuentran lo mismo).
@@ -928,6 +953,6 @@ async function viewHelp(app, from) {
   };
   // Novedades de las últimas versiones, y buscar actualización a mano.
   api('GET', '/api/release-notes').then(list => { const box = $('#whatsnew', app); if (!box) return;
-    box.innerHTML = `<h2 style="margin-top:0">✨ ${hx('Novedades', 'What\'s new')}</h2>${list.slice(0, 4).map(r => `<details ${r.version === window.APP_VERSION ? 'open' : ''}><summary><b>${esc(r.version)}</b> <span class="small muted">${esc(r.date || '')}</span></summary><ul class="small">${(LANG === 'en' ? r.en : r.es).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}`; }).catch(() => {});
+    box.innerHTML = `<h2 style="margin-top:0">✨ ${hx('Novedades', 'What\'s new')}</h2>${list.slice(0, 4).map(r => `<details ${r.version === window.APP_VERSION ? 'open' : ''}><summary><b>${esc(r.version)}</b> <span class="small muted">${esc(r.date || '')}</span></summary><ul class="small">${(LANG === 'en' ? r.en : (r.es || r.en)).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}`; }).catch(() => {});
   $('#chkupd', app).onclick = async e => { e.preventDefault(); await checkVersion(); if (!$('#updbar')) toast(hx('Ya tiene la versión más nueva.', 'You already have the latest version.')); };
 }
