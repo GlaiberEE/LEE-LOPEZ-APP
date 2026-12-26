@@ -162,7 +162,7 @@ test('migración: una base de la versión anterior se actualiza sin perder datos
   const { open } = require('../lib/db');
   const db = open(d2);
   assert.equal(db.prepare('SELECT title, planned_end FROM tasks').get().title, 'vieja');
-  assert.equal(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value, '48');
+  assert.equal(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value, '51'); // v2.46: 051_file_subpay
   db.close(); fs.rmSync(d2, { recursive: true, force: true });
 });
 

@@ -56,6 +56,9 @@ test('código por categoría con número corrido de la obra: GAS-01, PERMIT-02',
   assert.equal((await g.post(`/api/jobs/${job}/changes`, { code: 'GAS-01', description: 'Otro', price_cents: 1 })).status, 409, 'no se repite en la obra');
   const b = await bill();
   assert.equal(b.cos_waiting, 3); assert.equal(b.cos_cents, 0, 'pendientes no suman al contrato');
+  // v2.45 (spec change requested by the owners): a new change order is internal until an owner sends it to the client.
+  assert.equal((await cli.get(`/api/jobs/${job}`)).data.changes.length, 0, 'not sent yet: the client does not see it');
+  for (const c of [gas, permit, own]) { const r = await g.post(`/api/changes/${c.id}/send`, { reason: 'Revisado' }); assert.equal(r.status, 200, JSON.stringify(r.data)); }
   const cv = (await cli.get(`/api/jobs/${job}`)).data.changes;
   assert.ok(cv.some(c => c.code === 'GAS-01' && c.state === 'pendiente'), 'el cliente ve el código y el estado');
   assert.equal(cv[0].cost_cents, undefined, 'nunca el costo');

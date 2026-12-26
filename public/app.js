@@ -493,13 +493,29 @@ function restartWait() {
 const ICON = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 15h7"/>',
+  // v2.47: Jobs = casa con herramienta (engrane)
+  jobs: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h6"/><path d="M19 10v1.5"/><circle cx="17" cy="17" r="2"/><path d="M17 13.6V15M17 19v1.4M20.4 17H19M15 17h-1.4M19.4 14.6l-1 1M15.6 18.4l-1 1M19.4 19.4l-1-1M15.6 15.6l-1-1"/>',
+  clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 15h7"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.4A2.6 2.6 0 0 0 12.4 8h-1a2.2 2.2 0 0 0 0 4.4h1.2a2.2 2.2 0 0 1 0 4.4h-1.2a2.6 2.6 0 0 1-2.4-1.4M12 6.5V8M12 16.8v1.7"/>',
+  handshake: '<path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6"/><path d="M12 6 8.7 9.3a1.5 1.5 0 0 0 0 2.1c.6.6 1.5.6 2.1 0l1-1a2.1 2.1 0 0 1 3 0l2.2 2.2M12.5 15.5l2 2M15 13l2 2"/>',
+  group: '<circle cx="12" cy="9" r="2.6"/><path d="M7.8 19v-1a3 3 0 0 1 3-3h2.4a3 3 0 0 1 3 3v1"/><circle cx="5.5" cy="7" r="2"/><path d="M2.8 15v-.5A2.5 2.5 0 0 1 5.3 12h1"/><circle cx="18.5" cy="7" r="2"/><path d="M21.2 15v-.5a2.5 2.5 0 0 0-2.5-2.5h-1"/>',
+  bricks: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.3h18M3 14.7h18M8 4v5.3M16 4v5.3M12 9.3v5.4M8 14.7V20M16 14.7V20"/>',
+  gear: '<path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1-2.5c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/>',
+  bell: '<path d="M10 5a2 2 0 1 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/>',
+  plus: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
   money: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.7.8 3 2.6 3.5 5.2"/>',
   logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
 };
+// v2.47: the icon of a menu group (line drawing), or its old emoji if it has none
+const gIc = g => ICON[g.ic] ? svg(g.ic) : esc(g.ic || '');
 const svg = k => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 // Menú según el papel de la persona y las herramientas que tenga prendidas.
@@ -525,15 +541,15 @@ const NAV2 = () => [...(SUBINV() ? [['#/invoice-sub', '🧾 ' + t('Invoice on be
 // así nadie ve una opción nueva y no se pierde ninguna: lo que no tiene grupo cae en "Otros".
 const LAUNCH = () => !!ME && ['owner', 'pm', 'admin', 'accountant', 'sales'].includes(ME.role);
 const MENU_GROUPS = () => [
-  ['obras', '🏗️', t('Jobs'), ['#/obras', '#/fila', '#/calendario', '#/plan', '#/casos', '#/inspecciones', '#/resumen']],
-  ['dinero', '💵', t('Money'), ['#/gastos', '#/dinero', '#/invoice-sub', '#/cierre']],
-  ['clientes', '🤝', t('Sales and clients'), ['#/ventas', '#/ventas/clientes', '#/ventas/agenda', '#/textos', '#/opiniones']],
-  ['equipo', '👷', t('Team'), ['#/equipo', '#/horas', '#/pm']],
-  ['papeles', '📦', t('Materials and paperwork'), ['#/materiales', '#/usado', '#/inventario', '#/documentos']],
-  ['ajustes', '⚙️', t('Settings'), ['#/cuenta', '#/listas', '#/historial', '#/ayuda']],
+  ['obras', 'jobs', t('Jobs'), ['#/obras', '#/fila', '#/calendario', '#/plan', '#/casos', '#/inspecciones', '#/resumen']],
+  ['dinero', 'coin', t('Money'), ['#/gastos', '#/dinero', '#/invoice-sub', '#/cierre']],
+  ['clientes', 'handshake', t('Sales and clients'), ['#/ventas', '#/ventas/clientes', '#/ventas/agenda', '#/textos', '#/opiniones']],
+  ['equipo', 'group', t('Team'), ['#/equipo', '#/horas', '#/pm']],
+  ['papeles', 'bricks', t('Materials and paperwork'), ['#/materiales', '#/usado', '#/inventario', '#/documentos']],
+  ['ajustes', 'gear', t('Settings'), ['#/cuenta', '#/listas', '#/historial', '#/ayuda']],
 ];
 const MENU_INFO = () => ({
-  '#/obras': ['🏗️', t('See and open each job')], '#/fila': ['⏳', t('Sold jobs waiting to start')], '#/calendario': ['📅', t('Tasks by day, week or month')],
+  '#/obras': ['jobs', t('See and open each job')], '#/fila': ['⏳', t('Sold jobs waiting to start')], '#/calendario': ['📅', t('Tasks by day, week or month')],
   '#/plan': ['🎯', t('Your to-dos and goals')], '#/casos': ['🛠️', t('Warranties and open issues')], '#/inspecciones': ['🏛️', t('City inspections')],
   '#/resumen': ['☀️', t('The day\'s most important things on one page')], '#/gastos': ['🧾', t('Receipts and expenses')], '#/dinero': ['📊', t('Accounts, collections, reports and projections')],
   '#/invoice-sub': ['🧾', t('When the sub can\'t send it')], '#/cierre': ['📆', t('Review and close the month')], '#/ventas': ['🤝', t('Clients, estimates and schedule')],
@@ -553,7 +569,7 @@ function menuGroups() {
   const used = new Set();
   const groups = MENU_GROUPS().map(([k, ic, name, hrefs]) => ({ k, ic, name, items: hrefs.map(h => items.find(x => x[0] === h)).filter(Boolean).map(x => (used.add(x[0]), x)) }));
   const rest = items.filter(x => !used.has(x[0]));
-  if (rest.length) groups.push({ k: 'otros', ic: '➕', name: t('Others'), items: rest });
+  if (rest.length) groups.push({ k: 'otros', ic: 'plus', name: t('Others'), items: rest });
   return groups.filter(g => g.items.length);
 }
 // Pestañas de la barra de abajo en el teléfono (como una app).
@@ -562,9 +578,9 @@ const TABS_MOBILE = () => {
   return {
     owner: [['#/', t('Start'), 'home'], ['#/obras', t('Jobs'), 'jobs'], ['#/calendario', t('Calendar'), 'cal'], sells ? ['#/ventas', t('Sales'), 'team'] : ['#/gastos', t('Expenses'), 'money'], ['more', t('More'), 'more']],
     pm: [['#/', t('Start'), 'home'], ['#/calendario', t('Calendar'), 'cal'], ['#/obras', t('Jobs'), 'jobs'], sells ? ['#/ventas', t('Sales'), 'team'] : ['#/casos', t('Cases'), 'more'], ['more', t('More'), 'more']],
-    sales: [['#/', t('My day'), 'home'], ['#/ventas/clientes', t('Clients'), 'team'], ['#/ventas/agenda', t('Calendar#agenda'), 'cal'], ['#/materiales', t('Materials'), 'jobs'], ['#/cuenta', t('My account'), 'user']],
+    sales: [['#/', t('My day'), 'home'], ['#/ventas/clientes', t('Clients'), 'team'], ['#/ventas/agenda', t('Calendar#agenda'), 'cal'], ['#/materiales', t('Materials'), 'bricks'], ['#/cuenta', t('My account'), 'user']],
     worker: [['#/', t('My jobs'), 'jobs'], ['#/calendario', t('Calendar'), 'cal'], ['#/docs', 'Invoices', 'money'], ['#/mis-pagos', t('My payments'), 'money'], ['#/cuenta', t('My account'), 'user']],
-    client: [['#/', t('My project'), 'home'], ['#/materiales', t('Materials'), 'jobs'], ['#/cuenta', t('My account'), 'user']],
+    client: [['#/', t('My project'), 'home'], ['#/materiales', t('Materials'), 'bricks'], ['#/cuenta', t('My account'), 'user']],
     admin: [['#/', t('Office'), 'home'], ['#/gastos', t('Expenses'), 'money'], ['#/plan', t('My plan'), 'cal'], ['#/cuenta', t('My account'), 'user']],
     accountant: [['#/', t('Accounting'), 'home'], ['#/gastos', t('Expenses'), 'money'], ['#/cuenta', t('My account'), 'user']],
   };
@@ -578,7 +594,7 @@ function renderNav() {
   // v2.39: en la computadora el menú de la izquierda también va por grupos (los mismos del Inicio).
   const homeA = ([h, l]) => `<a href="${h}">${esc(l)}${h === '#/' && ME.pending ? ` <span class="badge b-late">${ME.pending}</span>` : ''}</a>`;
   const navBody = LAUNCH()
-    ? `${homeA(NAV()[ME.role].find(x => x[0] === '#/') || ['#/', t('Start')])}${menuGroups().map(g => `<div class="nav-g"><div class="nav-h">${g.ic} ${esc(g.name)}</div>${g.items.map(([h, l]) => `<a href="${h}" ${h === '#/ayuda' ? 'data-help class="helplink"' : ''}>${esc(l)}</a>`).join('')}</div>`).join('')}`
+    ? `${homeA(NAV()[ME.role].find(x => x[0] === '#/') || ['#/', t('Start')])}${menuGroups().map(g => `<div class="nav-g"><div class="nav-h">${gIc(g)} ${esc(g.name)}</div>${g.items.map(([h, l]) => `<a href="${h}" ${h === '#/ayuda' ? 'data-help class="helplink"' : ''}>${esc(l)}</a>`).join('')}</div>`).join('')}`
     : `${NAV()[ME.role].map(homeA).join('')}
     <div class="nav2">${NAV2().map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="#/ayuda" data-help class="helplink">❓ ${LANG === 'en' ? 'Help' : 'Ayuda'}</a></div>`;
   nav.innerHTML = `${brandHtml('logo')}${companySwitcher()}
@@ -604,7 +620,7 @@ function markNav() {
   document.body.classList.toggle('on-summary', /^#\/obra\/\d+\/resumen/.test(h));
   const under = (x, base) => x === base || x.startsWith(base + '/');
   const isOn = href => href === h || (href !== '#/' && href !== 'more' && under(h, href)) || (href === '#/obras' && (h.startsWith('#/obra/') || h.startsWith('#/plantillas')))
-    || (href === '#/plan' && h.startsWith('#/plan')) || (href === '#/' && (under(h, '#/hoy') || under(h, '#/menu') || under(h, '#/panel'))) || (href === '#/dinero' && ['#/cuentas', '#/reportes', '#/proyecciones'].some(b => under(h, b)))
+    || (href === '#/plan' && h.startsWith('#/plan')) || (href === '#/' && (under(h, '#/hoy') || under(h, '#/menu') || under(h, '#/panel') || under(h, '#/revisar'))) || (href === '#/dinero' && ['#/cuentas', '#/reportes', '#/proyecciones'].some(b => under(h, b)))
     || (href === 'more' && ['#/equipo', '#/cuenta', '#/casos', '#/horas', '#/dinero', '#/cuentas', '#/proyecciones', '#/reportes', '#/historial', '#/pm', '#/materiales', '#/calendario', '#/gastos', '#/textos'].some(b => under(h, b)) && !$(`#tabbar [data-tab="${h}"]`))
     || (href === '#/ventas' && h.startsWith('#/ventas/'));
   $$('#nav a').forEach(a => a.classList.toggle('on', isOn(a.getAttribute('href'))));
@@ -639,12 +655,12 @@ document.addEventListener('click', e => {
 function moreSheet() {
   const d = document.createElement('dialog'); d.className = 'sheet';
   const tabs = new Set(TABS_MOBILE()[ME.role].map(x => x[0]));
-  const IC = { '#/equipo': 'team', '#/cuenta': 'user', '#/calendario': 'cal', '#/horas': 'cal', '#/hoy': 'cal', '#/pm': 'team', '#/ventas': 'team', '#/materiales': 'jobs', '#/casos': 'jobs', '#/historial': 'jobs', '#/obras': 'jobs' };
+  const IC = { '#/equipo': 'team', '#/cuenta': 'user', '#/calendario': 'cal', '#/horas': 'cal', '#/hoy': 'cal', '#/pm': 'team', '#/ventas': 'team', '#/materiales': 'bricks', '#/casos': 'clipboard', '#/historial': 'clipboard', '#/obras': 'jobs' };
   // v2.39: agrupado por tema, con títulos chicos, para no ver una lista larga.
   const flat = [...NAV()[ME.role], ...NAV2()].filter(([h]) => !tabs.has(h) && h !== '#/');
   const grouped = LAUNCH() ? menuGroups().map(g => ({ ...g, items: g.items.filter(([h]) => flat.some(x => x[0] === h)) })).filter(g => g.items.length) : [{ name: '', items: flat }];
   d.innerHTML = `<div class="grab"></div><div class="sheet-list">
-    ${grouped.map(g => `${g.name ? `<div class="sheet-h">${g.ic} ${esc(g.name)}</div>` : ''}${g.items.map(([h, l]) => `<a href="${h}">${svg(IC[h] || 'money')}<span>${esc(l)}</span></a>`).join('')}`).join('')}
+    ${grouped.map(g => `${g.name ? `<div class="sheet-h">${gIc(g)} ${esc(g.name)}</div>` : ''}${g.items.map(([h, l]) => `<a href="${h}">${svg(IC[h] || 'money')}<span>${esc(l)}</span></a>`).join('')}`).join('')}
     <button data-l>${langButton().replace(/<\/?button[^>]*>/g, '')}<span>${t('Language')}</span></button>
     <button data-out>${svg('logout')}<span>${t('Log out')}</span></button></div>`;
   document.body.appendChild(d);
@@ -759,6 +775,7 @@ async function route() {
     // v2.39: Inicio sencillo (grupos). El panel con todo el detalle queda en #/panel (o al abrir, si así lo escogió).
     if (BOSS() && parts[0] === 'usado') return await viewUsedSearch(app); // v2.40
     if (LAUNCH() && parts[0] === 'menu') return await viewLauncher(app, parts[1] || '');
+    if (BOSS() && parts[0] === 'revisar') return await viewReview(app); // v2.47: "To review" 
     if (LAUNCH() && !parts[0] && homePref() !== 'panel') return await viewLauncher(app, '');
     if (LAUNCH() && (parts[0] === 'panel' || !parts[0])) return await viewPanel(app);
     if (ME.role === 'sales') { await viewSalesHome(app); return planTodayCard(app).catch(e => console.error(e)); }
@@ -1350,7 +1367,9 @@ async function tabSubs(box, d, { id, workers, reload }) {
       ${d.subs.map(s => `<tr data-id="${s.id}"><td><b>${esc(s.name)}</b>${s.user_name ? `<div class="small muted">${t('user: {x}', { x: esc(s.user_name) })}</div>` : ''}</td><td>${esc(s.trade)}${s.trades ? `<div class="tr-chips">${tradeChips(s.trades.split(','))}</div>` : ''}</td>
         <td class="num">${fmt(s.agreed_cents)}</td><td class="num">${fmt(s.paid_cents)}</td><td class="num ${s.agreed_cents - s.paid_cents < 0 ? 'neg' : ''}"><b>${fmt(s.agreed_cents - s.paid_cents)}</b></td>
         <td class="nowrap"><button class="sm primary" data-pay>${t('+ Payment')}</button> <button class="sm" data-ed>✎</button></td></tr>
-        ${(s.payments || []).map(p => `<tr class="small paym" data-pid="${p.id}"><td></td><td colspan="2" class="muted">↳ ${fdate(p.date)} · <b>${esc(payLabel(p.method) || '—')}</b>${p.reference ? ' ' + esc(p.reference) : ''}${p.doc_number ? ` · Invoice ${esc(p.doc_number)}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}</td><td class="num muted">${fmt(p.amount_cents)}</td><td></td><td><button class="sm danger" data-pdel title="${t('Delete payment')}">✕</button></td></tr>`).join('')}`).join('')}
+        ${(s.payments || []).map(p => `<tr class="small paym" data-pid="${p.id}"><td></td><td colspan="2" class="muted">↳ ${fdate(p.date)} · <b>${esc(payLabel(p.method) || '—')}</b>${p.reference ? ' ' + esc(p.reference) : ''}${p.doc_number ? ` · Invoice ${esc(p.doc_number)}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}
+          <div class="pay-proof">${(p.receipts || []).map((f, i) => `<a class="btn sm" data-viewer data-mime="${esc(f.mime)}" data-title="${esc(t('Proof of payment'))}" href="/files/${f.id}">📎 ${f.mime === 'application/pdf' ? 'PDF' : t('Proof')}${p.receipts.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' ')}
+            ${ME.role === 'owner' && (p.receipts || []).length < 5 ? `<button class="sm" data-prec>${(p.receipts || []).length ? '＋' : '📎 ' + t('Add proof of payment')}</button>` : ''}</div></td><td class="num muted">${fmt(p.amount_cents)}</td><td></td><td><button class="sm danger" data-pdel title="${t('Delete payment')}">✕</button></td></tr>`).join('')}`).join('')}
       </tbody><tfoot><tr><td colspan="2">${t('Total')}</td><td class="num">${fmt(d.money.subsAgreed)}</td><td class="num">${fmt(d.money.subsPaid)}</td><td class="num">${fmt(d.money.subsOwed)}</td><td></td></tr></tfoot></table></div>`
     : `<p class="empty">${t('No one added yet.')}</p>`}</div>`;
   // v2.38.3: la partida (trade) del sub se escoge también aquí, al agregarlo o editarlo (solo dueños y PMs).
@@ -1410,6 +1429,11 @@ async function tabSubs(box, d, { id, workers, reload }) {
     }
   }
   $$('tr[data-pid]', box).forEach(tr => {
+    // v2.46: the proof of a payment can be added later (photo or PDF)
+    const pr = $('[data-prec]', tr); if (pr) pr.onclick = async () => {
+      if (await formDialog({ title: t('Proof of payment'), fields: [{ name: 'receipt', label: t('Photo of the check, or Zelle or bank confirmation (photo or PDF)'), type: 'photo', pdf: true, required: true }],
+        submit: t('Save'), onSubmit: v => { if (!v.receipt) throw new Error(t('Choose a photo or PDF of the proof of payment')); return api('POST', `/api/sub-payments/${tr.dataset.pid}/receipt`, v); } })) { toast(t('Proof saved')); reload(); }
+    };
     $('[data-pdel]', tr).onclick = async () => { if (await confirmDialog(t('Delete this payment? If it was a payment on the agreement, the expense is deleted too.'))) act(() => api('DELETE', `/api/sub-payments/${tr.dataset.pid}`), t('Deleted')).then(reload); };
   });
   $$('tr[data-id]', box).forEach(tr => {
@@ -1431,8 +1455,19 @@ async function tabSubs(box, d, { id, workers, reload }) {
   });
 }
 
-function tabChanges(box, d, { id, reload }) {
+async function tabChanges(box, d, { id, reload }) {
   const CS = CO_STATUS(), owner = ME.role === 'owner', ST = CO_STATE();
+  // v2.45: line items, to choose where each change order goes (a new line item or one that exists)
+  let JL = []; try { JL = (await api('GET', `/api/jobs/${id}/lines`)).lines || []; } catch { JL = []; }
+  const lineName = c => c.line_id ? ((JL.find(l => l.id === c.line_id) || {}).code || '') : c.new_line ? t('New line item') : '';
+  const realOwner = owner && !ME.isPm && !ME.officeId;
+  const flow = c => c.status !== 'pendiente' ? (lineName(c) ? `<div class="small muted">🔧 ${esc(lineName(c))}</div>` : '') : `<div class="small co-flow">
+      ${c.sent_at ? `<span class="badge b-en_progreso">📤 ${t('Sent to the client {d}', { d: fdate(c.sent_at) })}</span>` : `<span class="badge b-pendiente">🔒 ${t('Internal: the client does not see it yet')}</span>`}
+      ${c.sub_doc_id ? `<span class="small muted">👷 ${t('From the sub\'s change order')}</span>` : ''}
+      ${c.early_ok_at ? `<span class="small">▶ ${t('The sub was authorized to start')}</span>` : ''}
+      ${lineName(c) ? `<span class="small muted">🔧 ${esc(lineName(c))}</span>` : ''}
+      ${realOwner && !c.sent_at ? `<div><button class="sm primary" data-send>📤 ${t('Send to the client')}</button></div>` : ''}
+      ${realOwner && c.sub_doc_id && !c.early_ok_at ? `<div><button class="sm" data-early>▶ ${t('Let the sub start before the client signs')}</button></div>` : ''}</div>`;
   const ok = d.changes.filter(c => c.status === 'aprobado');
   const unpaid = ok.reduce((a, c) => a + Math.max(0, c.price_cents - (c.paid_cents || 0)) * (c.price_cents > 0 ? 1 : 0), 0);
   const wait = d.changes.filter(c => c.status === 'pendiente');
@@ -1440,7 +1475,7 @@ function tabChanges(box, d, { id, reload }) {
     <p class="small muted">${t('Every client change or extra with its code (GAS-01, PERMIT-02…). Approved adds to the contract; invoiced and collected show here. Work done is marked separately. The client sees the price, never the cost.')}</p>
     <div class="money-strip small" style="margin:.6rem 0"><div><span>${t('Approved (added to contract)')}</span><b>${fmt(ok.reduce((a, c) => a + c.price_cents, 0))}</b></div><div><span>${t('Change orders to collect')}</span><b class="${unpaid ? 'neg' : ''}">${fmt(unpaid)}</b></div><div><span>${t('Waiting for the client')}</span><b>${wait.length} · ${fmt(wait.reduce((a, c) => a + c.price_cents, 0))}</b></div></div>
     ${d.changes.length ? `<div class="table-wrap"><table class="cotable"><thead><tr><th>${t('Code')}</th><th>${t('What changed')}</th><th class="num">${t('Extra cost')}</th><th class="num">${t('Client price')}</th><th>${t('Status')}</th><th>${t('Work')}</th><th></th></tr></thead><tbody>
-      ${d.changes.map(c => `<tr data-id="${c.id}"><td class="nowrap"><b class="code">${esc(c.code || '—')}</b><div class="small muted">${fdate(c.date)}</div></td><td>${esc(c.description)}</td><td class="num">${fmt(c.cost_cents)}</td><td class="num">${fmt(c.price_cents)}${c.paid_cents && c.state !== 'cobrado' ? `<div class="small muted">${t('collected {x}', { x: fmt(c.paid_cents) })}</div>` : ''}</td>
+      ${d.changes.map(c => `<tr data-id="${c.id}"><td class="nowrap"><b class="code">${esc(c.code || '—')}</b><div class="small muted">${fdate(c.date)}</div></td><td>${esc(c.description)}${flow(c)}</td><td class="num">${fmt(c.cost_cents)}</td><td class="num">${fmt(c.price_cents)}${c.paid_cents && c.state !== 'cobrado' ? `<div class="small muted">${t('collected {x}', { x: fmt(c.paid_cents) })}</div>` : ''}</td>
         <td>${c.invoice_number ? '' : `<select data-st style="width:auto;min-height:32px">${Object.entries(CS).map(([k, l]) => `<option value="${k}" ${k === c.status ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
           ${c.status === 'aprobado' ? `<span class="badge ${(ST[c.state] || ST.aprobado)[1]}">${(ST[c.state] || ST.aprobado)[0]}</span>` : ''}${c.invoice_number ? `<div class="small muted">${esc(c.invoice_number)}${c.state !== 'cobrado' && c.due_date ? ' · ' + t('due {d}', { d: fdate(c.due_date) }) : ''}</div>` : ''}</td>
         <td><label class="check small nowrap" title="${esc(t('The work for this change order is done'))}"><input type="checkbox" data-done ${c.done_at ? 'checked' : ''} ${c.status === 'rechazado' ? 'disabled' : ''}> ${t('Done#hecho')}</label></td>
@@ -1456,6 +1491,9 @@ function tabChanges(box, d, { id, reload }) {
     { name: 'description', label: t('What changed'), type: 'textarea', required: true, value: c.description },
     { name: 'cost_cents', label: t('Extra cost to us ($)'), type: 'money', value: centsToInput(c.cost_cents) },
     { name: 'price_cents', label: t('Extra price to client ($)'), type: 'money', value: centsToInput(c.price_cents), hint: t('Negative if it is a credit to the client.') },
+    { name: 'line_choice', label: t('Line item'), type: 'select', value: c.line_id && !c.new_line ? String(c.line_id) : c.new_line ? 'new' : (c.id ? '' : 'new'),
+      options: [['new', '➕ ' + t('New line item (made when it is approved)')], ['', t('No line item')], ...JL.map(l => [String(l.id), `${l.code} ${l.trade || ''}`])],
+      hint: t('So the sub can invoice it to the right line item.') },
   ];
   const clean = (v, c) => { const o = { ...v }; if (c && c.code === v.code && c.category === v.category) delete o.category; if (!o.code) delete o.code; if (c && c.invoice_number) { delete o.status; delete o.price_cents; } return o; };
   $('#ac').onclick = async () => { let r; if (await formDialog({ title: t('New change order'), fields: coFields(), onSubmit: async v => { r = await api('POST', `/api/jobs/${id}/changes`, clean(v)); } })) { toast(t('Change order {x}', { x: r.code })); reload(); shareIfClient(r); } };
@@ -1466,6 +1504,14 @@ function tabChanges(box, d, { id, reload }) {
     $('[data-ed]', tr).onclick = async () => { let r; if (await formDialog({ title: t('Edit change order {x}', { x: c.code }), fields: coFields(c), onSubmit: async v => { r = await api('PUT', `/api/changes/${c.id}`, { ...clean(v, c), _expect: { status: c.status, price_cents: c.price_cents } }); } })) { reload(); shareIfClient(r); } };
     const del = $('[data-del]', tr); if (del) del.onclick = async () => { if (await confirmDialog(t('Delete this change order?'))) act(() => api('DELETE', `/api/changes/${c.id}`), t('Deleted')).then(reload); };
     const inv = $('[data-inv]', tr); if (inv) inv.onclick = () => coInvoiceDialog(c, reload);
+    const sd = $('[data-send]', tr); if (sd) sd.onclick = async () => {
+      if (!(await confirmDialog(t('Send change order {x} to the client for {p}? From now on the client sees it and can sign it. The client sees the price, never the cost.', { x: c.code, p: fmt(c.price_cents) }), '📤 ' + t('Send to the client')))) return;
+      act(() => api('POST', `/api/changes/${c.id}/send`, {}), null).then(r => { if (r && !r.pending) toast(t('Sent to the client')); reload(); }, reload);
+    };
+    const ea = $('[data-early]', tr); if (ea) ea.onclick = async () => {
+      if (!(await confirmDialog(t('Let the sub start before the client signs? The company pays the sub ({p}) even if the client does not approve it.', { p: fmt(c.cost_cents) }), '▶ ' + t('Yes, let them start')))) return;
+      act(() => api('POST', `/api/changes/${c.id}/early`, {}), null).then(r => { if (r && !r.pending) toast(t('The sub can start')); reload(); }, reload);
+    };
     const vd = $('[data-void]', tr); if (vd) vd.onclick = async () => { if (!confirm(t('Void invoice {x}?', { x: c.invoice_number }))) return; await act(() => api('DELETE', `/api/changes/${c.id}/invoice`), t('Done')); reload(); };
   });
 }
@@ -2182,10 +2228,12 @@ function noticeLine(n) {
   return v;
 }
 // Dueño: respuestas de subs y avisos esperando respuesta.
-async function ownerNoticesCard(box, refresh) {
+async function ownerNoticesCard(box, refresh, opts = {}) {
   const list = await api('GET', '/api/notices');
-  const replied = list.filter(n => n.status === 'respondido'), waiting = list.filter(n => n.status === 'enviado');
-  const recent = list.filter(n => n.status === 'cerrado' && n.resolution === 'confirmado').slice(0, 5);
+  // v2.47: on "To review" only the replies that need an answer (opts.ids)
+  const only = opts.ids ? new Set(opts.ids) : null;
+  const replied = list.filter(n => n.status === 'respondido' && (!only || only.has(n.id))), waiting = only ? [] : list.filter(n => n.status === 'enviado');
+  const recent = only ? [] : list.filter(n => n.status === 'cerrado' && n.resolution === 'confirmado').slice(0, 5);
   if (!replied.length && !waiting.length && !recent.length) { box.remove(); return; }
   box.className = 'card notices';
   box.innerHTML = `<h2>📅 ${t('Calendar: notices to subs')}</h2>
@@ -2576,30 +2624,74 @@ function docDetail(d) {
       ${esc(HIST()[h.action] || h.action)}${h.user_name ? ' · ' + esc(h.user_name) : ''}${h.total_before != null && h.total_after != null && h.total_before !== h.total_after ? ` · ${fmt(h.total_before)} → ${fmt(h.total_after)}` : ''}${h.note ? ` · “${esc(h.note)}”` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
 const HIST = () => ({ enviado: t('Sent#enviado'), corregido: t('Corrected by the sub'), reenviado: t('Corrected and resent'), correccion_pedida: t('Correction requested by the sub'),
-  correccion_aprobada: t('Correction approved'), correccion_rechazada: t('Correction rejected: previous version restored'), corregido_dueno: t('Corrected by the owner'), permiso_pedido: t('Asked permission to correct'), permiso_autorizado_1: t('Authorized (other owner still needed)'), correccion_aprobada_1: t('Approved the correction (other owner still needed)'),
+  correccion_aprobada: t('Correction approved'), correccion_rechazada: t('Correction rejected: previous version restored'), corregido_dueno: t('Corrected by the owner'), repartido: t('Split across line items'), permiso_pedido: t('Asked permission to correct'), permiso_autorizado_1: t('Authorized (other owner still needed)'), correccion_aprobada_1: t('Approved the correction (other owner still needed)'),
   corregido_dueno_pendiente: t('Corrected by an owner (waiting for the other owner)'), permiso_autorizado: t('Permission authorized'), permiso_negado: t('Permission denied'),
   hecho_a_nombre_del_sub: t('Made on behalf of the sub'), aceptado: t('Accepted'), aprobado: t('Approved (recorded as expense)'), rechazado: t('Rejected'), pagado: t('Paid'), no_pagado: t('Marked as unpaid') });
 
 // Dueño: revisar y aprobar / rechazar.
+// v2.44: which line item (partida) each invoice line goes to, with live totals that must add up to the invoice.
+function lineSplitBox(doc) {
+  const rows = doc.lines || [];
+  const html = rows.length ? `<div class="lsplit" data-split-box><h3>${t('Line items#partidas')}</h3>
+    <p class="small muted">${t('Choose the line item for each invoice line. The cost is split so each line item shows what it really cost.')}</p>
+    <div data-split-rows class="small muted">${t('Loading…')}</div><div data-split-sum class="small"></div></div>` : '';
+  let sel = [];
+  async function mount(dlg) {
+    const box = $('[data-split-rows]', dlg); if (!box) return;
+    let jl = [];
+    try { jl = (await api('GET', `/api/jobs/${doc.job_id}/lines`)).lines || []; } catch { jl = []; }
+    if (!jl.length) { $('[data-split-box]', dlg).hidden = true; return; }
+    const opts = v => `<option value="">${t('No line item')}</option>` + jl.map(l => `<option value="${l.id}" ${String(v) === String(l.id) ? 'selected' : ''}>${esc(l.code)} ${esc(l.trade || '')}</option>`).join('');
+    box.classList.remove('muted');
+    box.innerHTML = rows.map((l, i) => `<div class="lsplit-row"><span class="lsplit-desc">${esc(l.desc)}</span><b>${fmt(l.amount_cents)}</b>
+      <select data-li="${i}">${opts('line_id' in l ? (l.line_id ?? '') : (doc.sub_line_id ?? ''))}</select></div>`).join('');
+    sel = $$('select[data-li]', box);
+    const sum = () => {
+      const by = new Map();
+      rows.forEach((l, i) => { const k = sel[i].value; by.set(k, (by.get(k) || 0) + l.amount_cents); });
+      const tot = [...by.values()].reduce((a, b) => a + b, 0);
+      const name = k => { const l = jl.find(x => String(x.id) === k); return l ? esc(l.code) : t('No line item'); };
+      $('[data-split-sum]', dlg).innerHTML = [...by.entries()].map(([k, v]) => `${name(k)}: <b>${fmt(v)}</b>`).join(' · ')
+        + ` — ${tot === doc.total_cents ? '✓ ' + t('Adds up to the invoice total') : '⚠ ' + t('Does not match the invoice total')} (${fmt(doc.total_cents)})`;
+    };
+    sel.forEach(x => { x.onchange = sum; }); sum();
+  }
+  return { html, mount, ids: () => sel.length ? sel.map(x => x.value === '' ? null : Number(x.value)) : undefined };
+}
+
 function reviewDocDialog(doc, after) {
   const isInv = doc.type === 'invoice';
   const dlg = document.createElement('dialog');
   const over = doc.estimate && doc.status === 'enviado' ? doc.total_cents > 0 : false;
   const isCorr = !!doc.prev;
+  // v2.44: the owner picks a line item per invoice line (before approving, or later on an approved invoice)
+  const canSplit = isInv && ME.role === 'owner' && !isCorr && (doc.status === 'enviado' || (doc.status === 'aprobado' && !ME.isPm && !ME.officeId));
+  const split = canSplit ? lineSplitBox(doc) : { html: '', mount() {}, ids: () => undefined };
+  // v2.45: a sub's change order goes first to the company, which prepares the client's change order
+  const isSubCO = doc.type === 'change_order' && ME.role === 'owner' && !isCorr && doc.status === 'enviado';
+  const coWaiting = isSubCO && doc.client_co && doc.client_co.status === 'pendiente';
+  const coBox = isSubCO && !coWaiting ? `<div class="lsplit co-client"><h3>📤 ${t('Change order for the client')}</h3>
+      <p class="small muted">${t('Recommended: set the price for the client and its line item. It stays internal until an owner sends it to the client. The sub\'s change order is accepted when the client signs.')}</p>
+      <div class="fields"><div class="field"><label>${t('Price for the client ($)')}</label><input name="cprice" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+        <div class="field"><label>${t('Line item')}</label><select name="cline"><option value="new">➕ ${t('New line item (made when it is approved)')}</option><option value="">${t('No line item')}</option></select></div></div>
+      <div class="field full"><label>${t('What the client sees')}</label><textarea name="cdesc">${esc(doc.description || '')}</textarea></div>
+      <p class="small muted" data-cmargin></p>
+      <div class="foot" style="padding-top:0"><button type="button" class="primary" data-tocli>📤 ${t('Prepare change order for the client')}</button></div></div>` : '';
   dlg.innerHTML = `<form novalidate><h2>${isCorr ? t('Review correction') : t('Review {x}', { x: docKind(doc.type) })}</h2><div class="error"></div>${docDetail(doc)}
     ${doc.status === 'enviado' && isCorr ? `<div class="decide"><p class="small muted">${isInv ? t('If you approve it, the job expense changes to {m} and profit is recalculated. If you reject it, the version you already approved stays.', { m: fmt(doc.total_cents) })
         : t('If you approve it, the amount agreed with the sub adjusts by the difference. If you reject it, the version you already accepted stays.')}</p>
       <div class="field full"><label>${t('Note for the sub (optional)')}</label><textarea name="note"></textarea></div><input type="checkbox" name="add" hidden></div>
       <div class="foot"><button type="button" data-x>${t('Cancel')}</button><button type="button" class="danger" data-rej>${t('Reject correction')}</button><button class="primary" type="submit">${t('Approve correction')}</button></div>`
-    : doc.status === 'enviado' ? `<div class="decide">
+    : doc.status === 'enviado' ? `<div class="decide">${coBox}
       <p class="small muted">${isInv ? t('When approved, it is recorded as a job expense and profit recalculates automatically.') : t('When accepted, it is added to the amount agreed with this sub. It\'s not an expense yet: it will be when you approve their invoices.')}</p>
       <label class="check"><input type="checkbox" name="add" ${isInv && doc.estimate ? '' : 'checked'}> ${isInv && doc.estimate ? t('Also add to the agreed amount (usually not: it was added with the estimate)') : t('Add to the total agreed with this sub')}</label>
+      ${split.html}
       ${isInv ? `<div class="fields"><div class="field"><label>${t('Expense date')}</label><input type="date" name="exp_date" value="${esc(doc.date)}"></div></div>
         <label class="check"><input type="checkbox" name="paid"> ${t('Already paid in full')}</label>
         <div class="fields" data-pm hidden><div class="field"><label>${t('Payment method')}</label><select name="pm">${(SUBPAYS().length ? SUBPAYS() : PAY_METHODS_FALLBACK).map(m => `<option value="${esc(m)}">${esc(payLabel(m))}</option>`).join('')}</select></div>
           <div class="field"><label>${t('Reference')}</label><input name="pref" placeholder="${t('Check # or confirmation')}"></div></div>` : ''}
       <div class="field full"><label>${t('Note for the sub (optional)')}</label><textarea name="note"></textarea></div></div>
-      <div class="foot"><button type="button" data-x>${t('Cancel')}</button><button type="button" class="danger" data-rej>${t('Reject')}</button><button class="primary" type="submit">${isInv ? t('Approve#aprobar') : t('Accept')}</button></div>`
+      <div class="foot"><button type="button" data-x>${t('Cancel')}</button><button type="button" class="danger" data-rej>${t('Reject')}</button><button class="${coBox ? '' : 'primary'}" type="submit">${isInv ? t('Approve#aprobar') : coBox ? t('Only accept (the company pays it)') : t('Accept')}</button></div>`
     : doc.unlock === 'pedido' ? `<div class="decide"><p class="small muted">${t('If you authorize, the sub can correct it once and the correction comes back to you for approval. Until then, nothing changes.')}</p>
       <div class="field full"><label>${t('Note for the sub (optional)')}</label><textarea name="note"></textarea></div></div>
       <div class="foot"><button type="button" data-x>${t('Close')}</button><button type="button" class="danger" data-deny>${t('Deny')}</button><button type="button" class="primary" data-auth>${t('Authorize correction')}</button></div>`
@@ -2609,6 +2701,11 @@ function reviewDocDialog(doc, after) {
   if (doc.made_by && doc.status === 'enviado' && !doc.prev && (doc.made_by === ME.id || ME.role !== 'owner')) {
     $$('button[type=submit]', dlg).forEach(b => b.remove());
     const fo = $('.foot', dlg); if (fo) fo.insertAdjacentHTML('afterbegin', `<span class="small muted" style="margin-right:auto">${doc.made_by === ME.id ? t('You made it on behalf of the sub: the other owner approves it.') : t('An owner approves it.')}</span>`);
+  }
+  if (coWaiting) {
+    // decided by the client's answer: nothing to accept or reject here
+    const dc = $('.decide', dlg); if (dc) dc.innerHTML = `<p class="small">⏳ ${t('Waiting for the client: change order {x}', { x: esc(doc.client_co.code) })} · ${doc.client_co.sent_at ? t('sent to the client') : t('internal, not sent yet (Changes tab)')}${doc.client_co.early_ok_at ? ' · ▶ ' + t('The sub was authorized to start') : ''}</p>`;
+    $$('[data-rej], button[type=submit]', dlg).forEach(b => b.remove());
   }
   if (iApproved(doc)) {
     $$('[data-auth], button[type=submit]', dlg).forEach(b => b.remove());
@@ -2624,7 +2721,7 @@ function reviewDocDialog(doc, after) {
       if (action === 'reject' && !isCorr && !f.note.value.trim()) { f.note.focus(); throw new Error(t('Tell the sub why you are rejecting it')); }
       const r = await api('POST', `/api/docs/${doc.id}/decide`, { action, note: f.note.value.trim(),
         ...(isCorr ? {} : { add_to_agreed: f.add.checked }),
-        expense_date: f.exp_date ? f.exp_date.value : undefined, paid: f.paid ? f.paid.checked : false, paid_method: f.pm ? f.pm.value : '', paid_reference: f.pref ? f.pref.value.trim() : '' });
+        expense_date: f.exp_date ? f.exp_date.value : undefined, line_ids: action === 'accept' && !isCorr ? split.ids() : undefined, paid: f.paid ? f.paid.checked : false, paid_method: f.pm ? f.pm.value : '', paid_reference: f.pref ? f.pref.value.trim() : '' });
       close();
       if (action === 'accept' && isCorr && r.status === 'enviado') {
         toast(t('Approved by you. The other owner\'s approval is still needed.')); ME.pending = Math.max(0, (ME.pending || 1) - 1); renderNav();
@@ -2660,6 +2757,28 @@ function reviewDocDialog(doc, after) {
   const au = $('[data-auth]', dlg); if (au) au.onclick = () => unl('authorize');
   const de = $('[data-deny]', dlg); if (de) de.onclick = () => unl('deny');
   const fix = $('[data-fix]', dlg); if (fix) fix.onclick = () => { close(); docDialog({ type: doc.type, doc, asOwner: true, after }); };
+  // v2.44: an approved invoice can be split across line items later (the total doesn't change)
+  if (canSplit && doc.status === 'aprobado' && split.html) {
+    const fo = $('.foot', dlg);
+    fo.insertAdjacentHTML('beforebegin', split.html + `<div class="foot" style="padding-top:0"><button type="button" data-dosplit>${t('Save line items')}</button></div>`);
+    $('[data-dosplit]', dlg).onclick = async () => {
+      try { await api('POST', `/api/docs/${doc.id}/split`, { line_ids: split.ids() }); close(); toast(t('Line items saved')); if (after) after(); }
+      catch (x) { err.textContent = x.message; dlg.scrollTop = 0; }
+    };
+  }
+  split.mount(dlg);
+  if (coBox) {
+    api('GET', `/api/jobs/${doc.job_id}/lines`).then(r => { const sel = $('[name=cline]', dlg); for (const l of (r.lines || [])) sel.insertAdjacentHTML('beforeend', `<option value="${l.id}">${esc(l.code)} ${esc(l.trade || '')}</option>`); }).catch(() => {});
+    const pr = $('[name=cprice]', dlg), mg = $('[data-cmargin]', dlg);
+    pr.oninput = () => { const p = toCents(pr.value); mg.textContent = p > 0 ? t('Sub: {c} · Client: {p} · Margin: {m}', { c: fmt(doc.total_cents), p: fmt(p), m: fmt(p - doc.total_cents) }) : ''; };
+    $('[data-tocli]', dlg).onclick = async () => {
+      try {
+        const p = toCents(pr.value); if (!(p > 0)) { pr.focus(); throw new Error(t('Enter the price for the client')); }
+        await api('POST', `/api/docs/${doc.id}/decide`, { action: 'to_client', client_price_cents: p, line_choice: $('[name=cline]', dlg).value, description: $('[name=cdesc]', dlg).value.trim(), note: f.note.value.trim() });
+        close(); toast(t('Change order prepared. Send it to the client from the Changes tab.')); if (after) after();
+      } catch (x) { err.textContent = x.message; dlg.scrollTop = 0; }
+    };
+  }
   const unpay = $('[data-unpay]', dlg); if (unpay) unpay.onclick = async () => { if (await confirmDialog(t('Remove all recorded payments from this invoice?'))) act(() => api('POST', `/api/docs/${doc.id}/paid`, { paid: false }), t('Updated')).then(() => { close(); if (after) after(); }); };
   dlg.showModal();
 }
@@ -3246,16 +3365,24 @@ async function tabBudget(box, d, { id, reload }) {
 async function tabPermits(box, d, { id, reload }) {
   const list = await api('GET', `/api/jobs/${id}/permits`);
   const ST = PERMIT_ST();
-  box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Permits and inspections')}</h2><button class="primary" id="ap">${t('+ Add')}</button></div>
-    <p class="small muted">${t('Track every permit and inspection here with its date. The subs on this job also see the inspections (without the notes).')}</p>
-    ${list.length ? list.filter(p => !list.some(y => y.reinspect_of === p.id)).map(p => `<div class="permit" data-id="${p.id}"><div class="ic">${p.kind === 'permiso' ? '📋' : '🔍'}</div>
+  // v2.45: what is finished (a passed inspection, an approved permit with its inspections entered) goes into "Passed / approved",
+  // closed, at the bottom. Nothing is deleted: tap it to see them.
+  const card = p => `<div class="permit" data-id="${p.id}"><div class="ic">${p.kind === 'permiso' ? '📋' : '🔍'}</div>
       <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.number ? ` <span class="small muted">#${esc(p.number)}</span>` : ''}
         <div class="small muted">${p.date ? fdate(p.date) : t('no date')}${p.attempt > 1 ? ' · ' + t('attempt {n}', { n: p.attempt }) : ''}${p.reinspect_of ? ` · ↻ ${t('previous one failed: {x}', { x: esc((list.find(y => y.id === p.reinspect_of) || {}).fail_reason || '') })}` : ''}${p.notes ? ' · ' + esc(p.notes) : ''}</div>
         ${p.problem ? `<div class="small neg"><b>⚠️ ${p.problem === 'done_but_failed' ? t('Its task was marked done, but this inspection did not pass and has no reinspection.') : t('Did not pass and has no reinspection scheduled.')}</b></div>` : ''}
         ${p.kind === 'inspeccion' && p.result_at ? `<div class="small ${p.status === 'aprobado' ? '' : 'neg'}">${p.status === 'aprobado' ? '✅ ' + t('Passed on {d}', { d: fdate(p.result_at) }) : '❌ ' + t('Failed on {d}: {x}', { d: fdate(p.result_at), x: esc(p.fail_reason) })}${p.inspector ? ' · ' + esc(p.inspector) : ''}</div>` : ''}
         ${p.kind === 'inspeccion' && !p.result_at && p.date && p.date < today() && !['aprobado', 'rechazado'].includes(p.status) ? `<div class="small neg">⏰ ${t('The date has passed and there is no result.')}</div>` : ''}</div>
       ${p.kind === 'inspeccion' && !['aprobado', 'rechazado'].includes(p.status) ? `<button class="sm primary" data-pass>✅ ${t('Passed')}</button><button class="sm danger" data-fail>❌ ${t('Failed')}</button>` : `<span class="badge ${PERMIT_B[p.status]}">${p.kind === 'inspeccion' && p.status === 'rechazado' ? t('Failed') : p.kind === 'inspeccion' && p.status === 'aprobado' ? t('Passed') : ST[p.status]}</span>`}${p.kind === 'permiso' && p.status === 'aprobado' ? `<button class="sm ${p.inspections_set ? '' : 'primary'}" data-insp="${p.id}">🏛️ ${p.inspections_set ? t('Inspections') : t('Which inspections were required?')}</button>` : ''}<button class="sm" data-ed>✎</button></div>
-      ${p.kind === 'permiso' && p.status === 'aprobado' && !p.inspections_set ? `<div class="insp-ask small">🏛️ ${t('The city approved this permit. Enter the inspections they require so they go into the schedule, between the trades.')}</div>` : ''}`).join('') : `<p class="empty">${t('No permits or inspections.')}</p>`}</div>`;
+      ${p.kind === 'permiso' && p.status === 'aprobado' && !p.inspections_set ? `<div class="insp-ask small">🏛️ ${t('The city approved this permit. Enter the inspections they require so they go into the schedule, between the trades.')}</div>` : ''}`;
+  const shown = list.filter(p => !list.some(y => y.reinspect_of === p.id));
+  const finished = p => p.status === 'aprobado' && (p.kind === 'inspeccion' || p.inspections_set);
+  const open = shown.filter(p => !finished(p)), closed = shown.filter(finished);
+  box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Permits and inspections')}</h2><button class="primary" id="ap">${t('+ Add')}</button></div>
+    <p class="small muted">${t('Track every permit and inspection here with its date. The subs on this job also see the inspections (without the notes).')}</p>
+    ${list.length ? (open.map(card).join('') || `<p class="empty">✅ ${t('Nothing pending: everything passed or was approved.')}</p>`)
+      + (closed.length ? `<details class="permits-done"><summary>✅ ${t('Passed / approved ({n})', { n: closed.length })}</summary>${closed.map(card).join('')}</details>` : '')
+      : `<p class="empty">${t('No permits or inspections.')}</p>`}</div>`;
   const fields = (p = {}) => [
     { name: 'kind', label: t('Type'), type: 'select', value: p.kind || 'permiso', options: [['permiso', t('Permit')], ['inspeccion', t('Inspection')]] },
     { name: 'name', label: t('Name'), required: true, value: p.name, hint: t('E.g.: Building permit, Footing inspection, Final') },
@@ -3778,7 +3905,7 @@ async function subPayDialog(s, { docId = null, after, suggest = null } = {}) {
       { name: 'method', label: t('Payment method'), type: 'select', value: 'Zelle', options: (SUBPAYS().length ? SUBPAYS() : PAY_METHODS_FALLBACK).map(m => [m, payLabel(m)]) },
       { name: 'reference', label: t('Reference'), hint: t('Check #, Zelle or deposit confirmation') },
       { name: 'note', label: t('Note') },
-      { name: 'receipt', label: t('Photo of the check or receipt (optional)'), type: 'photo' },
+      { name: 'receipt', label: t('Photo of the check or receipt (optional)'), type: 'photo', pdf: true, hint: t('Photo or PDF (Zelle or bank confirmation). You can also add it later from the payment.') },
     ],
     onSubmit: async v => { res = await api('POST', `/api/subs/${s.id}/payments`, { ...v, doc_id: v.doc_id ? Number(v.doc_id) : null }); } });
   if (!ok) return;

@@ -67,6 +67,9 @@ test('firma del cliente: estimado y change order, PDF y pago en línea', async (
     assert.equal(s.estimate.can_sign, true);
     // Change order firmado por el cliente queda aprobado
     const co = await owner.post(`/api/jobs/${job.id}/changes`, { description: 'Agregar ventilador', price_cents: 45000, cost_cents: 20000 });
+    // v2.45 (spec change): the client can sign it only after an owner sends it
+    assert.equal((await cli.post(`/api/jobs/${job.id}/sign`, { target: 'change_order', target_id: co.body.id, name: 'John Smith', signature: JPG, agree: true })).status, 404, 'not sent yet');
+    assert.equal((await owner.post(`/api/changes/${co.body.id}/send`, {})).status, 200);
     const r2 = await cli.post(`/api/jobs/${job.id}/sign`, { target: 'change_order', target_id: co.body.id, name: 'John Smith', signature: JPG, agree: true });
     assert.equal(r2.status, 200, JSON.stringify(r2.body));
     const coRow = (await owner.get(`/api/jobs/${job.id}`)).body.changes.find(c => c.id === co.body.id);

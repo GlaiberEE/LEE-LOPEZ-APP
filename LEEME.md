@@ -51,6 +51,31 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.47.0: "Por revisar" ordenado e íconos nuevos
+
+- El aviso del Inicio abre **Por revisar** (`#/revisar`): solo lo que suma al número, por tipo, con un botón por renglón. El número sale de la misma lista (`lib/toreview.js`), así nunca se descuadran.
+- Íconos de línea nuevos en el menú, el menú lateral y la barra de abajo.
+- Sin cambios a la base de datos.
+
+## Nuevo en v2.46.0: comprobante en cada pago a un sub
+
+- En Subcontratistas, cada pago muestra su comprobante (📎) y se puede agregar después (foto o PDF, hasta 5).
+- Base de datos: migración 051 agrega `files.sub_payment_id` (aditiva; liga los comprobantes viejos de pagos al acuerdo con su pago; reversible con `down()`).
+
+## Nuevo en v2.45.0: change orders revisados por la compañía antes del cliente
+
+- Un change order nuevo es interno hasta que un dueño lo manda al cliente (desde $1,000, con los dos dueños). El cliente solo ve y firma los que ya se le mandaron.
+- El change order de un sub se convierte en change order para el cliente (precio y partida). Cuando el cliente firma: el del sub queda aceptado y se crea la partida nueva.
+- "Dejar que el sub empiece antes de la firma": la compañía le paga al sub aunque el cliente no lo apruebe.
+- Inspecciones pasadas: se juntan abajo en "Pasadas / aprobadas".
+- Base de datos: migración 050 (columnas nuevas en `change_orders`; los change orders que ya existen se quedan visibles para el cliente; reversible con `down()`).
+
+## Nuevo en v2.44.0: invoices de subs repartidos por partida
+
+- Al revisar un invoice de sub, cada renglón escoge su partida (por defecto, la del sub). Al aprobarlo se crea un gasto por partida; la suma siempre es el total del invoice.
+- Un invoice ya aprobado se puede repartir después ("Guardar partidas"): no cambia el total, queda en historial y bitácora, y no toca periodos cerrados.
+- Base de datos: migración 049 agrega `expenses.doc_id` (aditiva; los gastos viejos quedan igual; reversible con `down()`).
+
 ## Nuevo en v2.43.0: inspecciones con resultado, pagos a subs ligados e historial de tareas
 
 Se ve igual que antes; solo se cerraron huecos. "Hecho" en una inspección pregunta si pasó. Todo pago a sub cuenta para su sub y lo aprueban los dos dueños, también desde Gastos; los pagos sueltos se ligan en la pestaña Subs. El botón 🕘 de cada tarea dice quién la cambió y cuándo.

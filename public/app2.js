@@ -1477,8 +1477,8 @@ async function viewLauncher(app, group) {
   const groups = menuGroups(), info = MENU_INFO();
   if (group) {
     const g = groups.find(x => x.k === group); if (!g) { location.hash = '#/'; return; }
-    app.innerHTML = `<h1 class="menu-title">${g.ic} ${esc(g.name)}</h1>
-      <div class="menu-list">${g.items.map(([h, l]) => `<a class="menu-item" href="${h}"><span class="mi-ic">${(info[h] || ['•'])[0]}</span><span class="mi-tx"><b>${esc(l)}</b>${info[h] ? `<span class="small muted">${esc(info[h][1])}</span>` : ''}</span><span class="mi-go">›</span></a>`).join('')}</div>`;
+    app.innerHTML = `<h1 class="menu-title"><span class="mt-ic">${gIc(g)}</span> ${esc(g.name)}</h1>
+      <div class="menu-list">${g.items.map(([h, l]) => `<a class="menu-item" href="${h}"><span class="mi-ic">${ICON[(info[h] || [])[0]] ? svg(info[h][0]) : (info[h] || ['•'])[0]}</span><span class="mi-tx"><b>${esc(l)}</b>${info[h] ? `<span class="small muted">${esc(info[h][1])}</span>` : ''}</span><span class="mi-go">›</span></a>`).join('')}</div>`;
     return;
   }
   const first = String(ME.name || '').split(' ')[0], hr = new Date().getHours();
@@ -1486,16 +1486,58 @@ async function viewLauncher(app, group) {
   const n = ME.pending || 0, canScan = ME.role === 'accountant'; // dueño, PM y oficina ya tienen el botón verde flotante "Escanear"
   app.innerHTML = `<h1 class="hello">${hello}</h1>
     <div class="launch-top">
-      <a class="launch-alert ${n ? 'has' : ''}" href="#/panel"><span class="la-ic">${n ? '🔔' : '✅'}</span><span><b>${n ? t('{n} things to review', { n }) : t('All caught up')}</b><span class="small">${esc(PANEL_LABEL())} ›</span></span></a>
+      <a class="launch-alert ${n ? 'has' : ''}" href="${BOSS() ? '#/revisar' : '#/panel'}"><span class="la-ic">${svg(n ? 'bell' : 'check')}</span><span><b>${n ? (n === 1 ? t('{n} thing to review', { n }) : t('{n} things to review', { n })) : t('All caught up')}</b><span class="small">${BOSS() ? (n ? t('See what needs you') : t('Nothing waiting for you')) : esc(PANEL_LABEL())} ›</span></span></a>
       ${canScan ? `<button type="button" class="launch-quick" data-scan>📷 <span>${t('Scan receipt')}</span></button>` : ''}
       ${BOSS() ? `<a class="launch-quick" href="#/hoy">📍 <span>${t('Today on jobs')}</span></a>` : ''}
     </div>
-    <div class="launch-grid">${groups.map(g => `<a class="launch-tile" href="#/menu/${g.k}"><span class="lt-ic">${g.ic}</span><b>${esc(g.name)}</b></a>`).join('')}</div>
+    <div class="launch-grid">${groups.map(g => `<a class="launch-tile" href="#/menu/${g.k}"><span class="lt-ic">${gIc(g)}</span><b>${esc(g.name)}</b></a>`).join('')}</div>
     <label class="launch-pref small"><input type="checkbox" data-pref ${homePref() === 'panel' ? 'checked' : ''}> ${t('When the app opens, show the full dashboard instead of this menu')}</label>`;
   const sc = $('[data-scan]', app); if (sc) sc.onclick = () => scanFlow(null, () => viewLauncher(app, ''));
   $('[data-pref]', app).onchange = e => { try { localStorage.setItem(HOME_PREF_KEY(), e.target.checked ? 'panel' : 'menu'); } catch { /* sin almacenamiento */ } toast(e.target.checked ? t('When it opens you\'ll see the full dashboard. The menu is still under ▦ Menu.') : t('When it opens you\'ll see this menu.')); };
 }
 // El panel de antes (todo el detalle), para cada papel.
+// v2.47: "To review". Only what adds up to the Home number, by kind, most urgent first, each with its button.
+// The list comes from the server (lib/toreview.js), the same one that gives the number, so they always match.
+async function viewReview(app) {
+  const r = await api('GET', '/api/review');
+  ME.pending = r.total; renderNav();
+  const reload = () => viewReview(app);
+  const smsN = r.sms.reduce((a, x) => a + x.n, 0);
+  const sec = (key, icon, title, hint, n) => { const el = document.createElement('section'); el.className = 'card rv-sec'; el.dataset.rv = key;
+    el.innerHTML = `<div class="rv-h"><span class="rv-ic">${svg(icon)}</span><div><h2>${title} <span class="badge b-late">${n}</span></h2><p class="small muted">${hint}</p></div></div><div class="rv-body"></div>`;
+    app.appendChild(el); return $('.rv-body', el); };
+  app.innerHTML = `<div class="row between"><a class="btn sm" href="#/">‹ ${t('Start')}</a><a class="btn sm" href="#/panel">${t('Full summary')} ›</a></div>
+    <h1 class="rv-title">${svg(r.total ? 'bell' : 'check')} ${t('To review')}</h1>
+    <p class="muted">${r.total ? (r.total === 1 ? t('1 thing needs you. Most urgent first.') : t('{n} things need you. Most urgent first.', { n: r.total })) : t('All caught up: nothing is waiting for you.')}</p>`;
+  if (r.approve.length) await changeRequestsCard(sec('approve', 'shield', t('Approve: the other owner asked'), t('Nothing changes until you approve it.'), r.approve.length), reload).catch(e => console.error(e));
+  if (r.docs.length) {
+    const box = sec('docs', 'money', t('Sub estimates & invoices'), t('Approve or turn them down. An approved invoice counts as a job expense.'), r.docs.length);
+    const all = await api('GET', '/api/docs'), ids = new Set(r.docs), list = all.filter(d => ids.has(d.id));
+    box.innerHTML = docRows(list, { showJob: true }); bindDocRows(box, all, reload);
+  }
+  if (r.scans.length) await ownerScansCard(sec('scans', 'camera', t('Receipts to finish'), t('Say which job each one goes to, or that it is company overhead.'), r.scans.length), reload).catch(e => console.error(e));
+  if (r.notices.length) await ownerNoticesCard(sec('notices', 'cal', t('Subs answered a schedule notice'), t('Accept the new date, or dismiss it.'), r.notices.length), reload, { ids: r.notices }).catch(e => console.error(e));
+  if (r.cases.length) {
+    const WHY = { unread: t('New message'), late: t('Late, in your charge'), unread_late: t('New message · late') };
+    const box = sec('cases', 'chat', t('Cases'), t('A new message, or late and in your charge.'), r.cases.length);
+    box.innerHTML = r.cases.map(c => `<div class="rv-row" data-case="${c.id}"><div><b>${esc(c.title)}</b><div class="small muted">${esc(c.client_name || '')}</div></div><span class="badge ${c.why === 'unread' ? 'b-en_progreso' : 'b-late'}">${WHY[c.why]}</span><button class="sm">${t('Open#abrir')}</button></div>`).join('');
+    $$('[data-case]', box).forEach(el => { el.onclick = () => openCase(Number(el.dataset.case), reload); });
+  }
+  if (r.sales.length) {
+    const box = sec('sales', 'handshake', t('Clients to call'), t('New clients and follow-ups due today.'), r.sales.length);
+    box.innerHTML = r.sales.map(c => `<a class="rv-row" href="#/obra/${c.id}"><div><b>${esc(c.client_name || '')}</b><div class="small muted">${c.why === 'new' ? t('New client') : t('Follow-up due {d}', { d: fdate(c.date) })}</div></div><span class="btn sm">${t('Open#abrir')}</span></a>`).join('');
+  }
+  if (smsN) {
+    const box = sec('sms', 'phone', t('Text messages'), t('Messages that came in and nobody has read.'), smsN);
+    box.innerHTML = r.sms.map(m => `<a class="rv-row" href="#/textos"><div><b>${esc(m.name || m.phone)}</b><div class="small muted">${m.n === 1 ? t('1 new message') : t('{n} new messages', { n: m.n })}</div></div><span class="btn sm">${t('Read')}</span></a>`).join('');
+  }
+  if (!r.approve.length && r.waiting) {
+    const el = document.createElement('section'); el.className = 'card rv-wait'; app.appendChild(el);
+    el.innerHTML = `<p class="small muted">⏳ ${r.waiting === 1 ? t('1 request of yours is waiting for the other owner. It is not yours to do.') : t('{n} requests of yours are waiting for the other owner. They are not yours to do.', { n: r.waiting })}</p><div class="rv-body"></div>`;
+    await changeRequestsCard($('.rv-body', el), reload).catch(e => console.error(e));
+  }
+}
+
 async function viewPanel(app) {
   const menuLink = () => { const a = document.createElement('a'); a.className = 'btn sm panel-menu'; a.href = '#/menu'; a.textContent = '▦ ' + t('Menu'); return a; };
   if (BOSS()) return viewHome(app, 'resumen');
