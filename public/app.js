@@ -1335,7 +1335,7 @@ function tabExpenses(box, d, { id, reload }) {
     ${d.expenses.length ? expGroupBar(d.expenses, g) + expGroupSummary(list, g) : ''}
     ${byCat.length > 1 ? `<div class="row small" style="margin:.5rem 0 1rem">${byCat.map(([c, v]) => `<span class="badge ${c.key === 'retrabajo' ? 'b-late' : 'b-pendiente'}">${esc(L(c))}: ${fmt0(v)}</span>`).join('')}</div>` : ''}
     ${list.length ? `<div class="table-wrap"><table class="exptable"><thead><tr><th>${t('Date')}</th><th>${t('What')}</th><th>${t('Category')}</th><th>${t('Bought by')}</th><th class="num">${t('Amount')}</th><th></th></tr></thead><tbody>
-      ${list.map(e => `<tr data-id="${e.id}"><td class="nowrap" data-l="${t('Date')}">${fdate(e.date)}</td><td class="what">${esc(ut(e.description))}<div class="small muted">${esc(e.vendor)}${e.ticket ? ' #' + esc(e.ticket) : ''}${e.tax_cents ? ' · ' + t('tax {m}', { m: fmt(e.tax_cents) }) : ''}${e.sub_name ? ' · Sub: ' + esc(e.sub_name) : ''}</div></td>
+      ${list.map(e => `<tr data-id="${e.id}"><td class="nowrap" data-l="${t('Date')}">${fdate(e.date)}</td><td class="what">${esc(ut(e.description))}<div class="small muted">${esc(e.vendor)}${e.ticket ? ' #' + esc(e.ticket) : ''}${e.tax_cents ? ' · ' + t('tax {m}', { m: fmt(e.tax_cents) }) : ''}${e.sub_name ? ' · Sub: ' + esc(e.sub_name) : ''}</div>${e.dup_invoice ? `<div class="small"><span class="badge b-late">⚠ ${t('Counted twice?')}</span> ${t('Invoice {x} is also an expense. Fix it in Subcontractors → this payment → "Apply to invoice".', { x: esc(e.dup_invoice) })}</div>` : ''}</td>
         <td data-l="${t('Category')}">${esc(catLabel(e.category))}</td><td data-l="${t('Bought by')}">${esc(e.bought_by)}${e.created_by_name && e.created_by_name !== e.bought_by ? `<div class="small muted">${t('entered by {x}', { x: esc(e.created_by_name) })}</div>` : ''}</td>
         <td class="num" data-l="${t('Amount')}">${fmt(e.amount_cents)}</td>
         <td class="nowrap acts">${receiptBtn(e)}<button class="sm" data-ed>✎</button><button class="sm danger" data-del>✕</button></td></tr>`).join('')}
@@ -1374,6 +1374,7 @@ async function tabSubs(box, d, { id, workers, reload }) {
         <td class="nowrap"><button class="sm primary" data-pay>${t('+ Payment')}</button> <button class="sm" data-ed>✎</button></td></tr>
         ${(s.payments || []).map(p => `<tr class="small paym" data-pid="${p.id}"><td></td><td colspan="2" class="muted">↳ ${fdate(p.date)} · <b>${esc(payLabel(p.method) || '—')}</b>${p.reference ? ' ' + esc(p.reference) : ''}${p.doc_number ? ` · Invoice ${esc(p.doc_number)}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}
           <div class="pay-proof">${(p.receipts || []).map((f, i) => `<a class="btn sm" data-viewer data-mime="${esc(f.mime)}" data-title="${esc(t('Proof of payment'))}" href="/files/${f.id}">📎 ${f.mime === 'application/pdf' ? 'PDF' : t('Proof')}${p.receipts.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' ')}
+            ${p.maybe_for ? `<div class="pay-dup"><span class="badge b-late">⚠ ${t('Counted twice?')}</span> <span class="small">${t('This payment is on the job agreement, but invoice {x} ({m}) is also an expense. If it is the payment of that invoice, the cost is counted twice.', { x: esc(p.maybe_for.number), m: fmt(p.maybe_for.total_cents) })}</span>${ME.role === 'owner' && !ME.isPm ? ` <button class="sm" data-apply="${p.maybe_for.id}" data-num="${esc(p.maybe_for.number)}">↪ ${t('Apply to invoice {x}', { x: esc(p.maybe_for.number) })}</button>` : ''}</div>` : ''}
             ${ME.role === 'owner' && (p.receipts || []).length < 5 ? `<button class="sm" data-prec>${(p.receipts || []).length ? '＋' : '📎 ' + t('Add proof of payment')}</button>` : ''}</div></td><td class="num muted">${fmt(p.amount_cents)}</td><td></td><td><button class="sm danger" data-pdel title="${t('Delete payment')}">✕</button></td></tr>`).join('')}`).join('')}
       </tbody><tfoot><tr><td colspan="2">${t('Total')}</td><td class="num">${fmt(d.money.subsAgreed)}</td><td class="num">${fmt(d.money.subsPaid)}</td><td class="num">${fmt(d.money.subsOwed)}</td><td></td></tr></tfoot></table></div>`
     : `<p class="empty">${t('No one added yet.')}</p>`}</div>`;
@@ -1441,6 +1442,8 @@ async function tabSubs(box, d, { id, workers, reload }) {
   }
   $$('tr[data-pid]', box).forEach(tr => {
     // v2.46: the proof of a payment can be added later (photo or PDF)
+    // v2.52: an agreement payment that is the payment of an approved invoice → it goes to the invoice (counted once)
+    const ap = $('[data-apply]', tr); if (ap) ap.onclick = () => applyPaymentDialog(Number(tr.dataset.pid), Number(ap.dataset.apply), ap.dataset.num, reload);
     const pr = $('[data-prec]', tr); if (pr) pr.onclick = async () => {
       if (await formDialog({ title: t('Proof of payment'), fields: [{ name: 'receipt', label: t('Photo of the check, or Zelle or bank confirmation (photo or PDF)'), type: 'photo', pdf: true, required: true }],
         submit: t('Save'), onSubmit: v => { if (!v.receipt) throw new Error(t('Choose a photo or PDF of the proof of payment')); return api('POST', `/api/sub-payments/${tr.dataset.pid}/receipt`, v); } })) { toast(t('Proof saved')); reload(); }
@@ -2783,6 +2786,7 @@ function reviewDocDialog(doc, after) {
       toast(isCorr ? (action === 'reject' ? t('Correction rejected') : t('Correction approved')) : action === 'reject' ? t('Rejected') : isInv ? t('Approved: recorded as expense') : t('Accepted'));
       ME.pending = Math.max(0, (ME.pending || 1) - 1); renderNav();
       if (after) after();
+      if (action === 'accept' && isInv && !isCorr && r && r.sub_id && r.status === 'aprobado') askPaidBefore(r, after);
       notifySubDoc(r);
     } catch (x) { err.textContent = x.message; dlg.scrollTop = 0; }
   };
@@ -3942,14 +3946,42 @@ const SUBPAYS = cur => vis(CAT && CAT.subPayMethods, cur).map(x => x.key);
 const PAY_METHODS_FALLBACK = ['Zelle', 'Cheque', 'Depósito directo', 'Transferencia', 'Efectivo', 'Tarjeta', 'Otro'];
 const payLabelIn = (l, m) => { const x = ((CAT && CAT.subPayMethods) || []).find(i => i.key === m); return x ? (l === 'en' ? x.en || x.es : x.es) : tl(l, m); };
 const payLabel = m => (m ? payLabelIn(LANG, m) : '');
+// v2.52: move an agreement payment to its invoice (its own expense is removed: the cost counts once). Both owners.
+async function applyPaymentDialog(pid, docId, number, after) {
+  if (!await confirmDialog(t('Apply this payment to invoice {x}? The invoice already counts as the expense, so the payment\'s own expense is removed and the cost counts once. No money changes. Both owners approve it.', { x: number }), '↪ ' + t('Apply to invoice {x}', { x: number }))) return;
+  try {
+    const r = await api('POST', `/api/sub-payments/${pid}/apply`, { doc_id: docId });
+    toast(r && r.pending ? t('Sent to the other owner for approval. It is not applied until they approve it.') : t('Applied: the cost counts once'));
+    if (after) after();
+  } catch (x) { toast(x.message, true); }
+}
+// v2.52: right after approving an invoice, if the sub already has a payment on the agreement that covers it, ask.
+async function askPaidBefore(doc, after) {
+  let info; try { info = await api('GET', `/api/subs/${doc.sub_id}/payments`); } catch { return; }
+  const inv = info.invoices.find(i => i.id === doc.id); if (!inv) return;
+  const cand = info.payments.filter(p => !p.doc_id && p.expense_id && p.amount_cents <= inv.remaining_cents)
+    .sort((a, b) => Math.abs(a.amount_cents - inv.total_cents) - Math.abs(b.amount_cents - inv.total_cents));
+  if (!cand.length) return;
+  const p = cand[0];
+  const yes = await confirmDialog(t('{n} already has a payment of {m} ({d}) recorded without an invoice. Was it the payment of invoice {x}? If so, apply it so the cost is not counted twice.', { n: esc(info.sub.name), m: fmt(p.amount_cents), d: fdate(p.date), x: esc(doc.number) }), '↪ ' + t('Yes, apply it to {x}', { x: esc(doc.number) }));
+  if (!yes) return;
+  try {
+    const r = await api('POST', `/api/sub-payments/${p.id}/apply`, { doc_id: doc.id });
+    toast(r && r.pending ? t('Sent to the other owner for approval. It is not applied until they approve it.') : t('Applied: the cost counts once'));
+    if (after) after();
+  } catch (x) { toast(x.message, true); }
+}
+
 async function subPayDialog(s, { docId = null, after, suggest = null } = {}) {
   let info; try { info = await api('GET', `/api/subs/${s.id}/payments`); } catch (e) { toast(e.message, true); return; }
   const dual = suggest && suggest.dual && ME.role === 'owner';
   const open = info.invoices.filter(i => i.remaining_cents > 0);
-  const sel = docId ? open.find(i => i.id === docId) : null;
+  // v2.52: when there is an approved invoice with a balance, the payment goes to it unless they choose otherwise
+  const sel = docId ? open.find(i => i.id === docId) : open.length ? open[0] : null;
+  const waitInv = (info.waiting_invoices || []);
   let res;
   const ok = await formDialog({ title: t('Payment to {x}', { x: s.name || info.sub.name }), submit: dual ? t('Request payment approval') : t('Record payment'),
-    intro: `${dual ? `<div class="compare small">🔒 ${t('Every sub payment is approved by both owners: it is recorded when the other owner approves it.')}</div>` : ''}${suggest && !suggest.w9 ? `<div class="compare small">⚠️ ${t('This sub has no W-9 in Sub papers.')}</div>` : ''}<div class="money-strip small" style="margin-bottom:.6rem"><div><span>${t('Agreed')}</span><b>${fmt(info.agreed_cents)}</b></div><div><span>${t('Paid')}</span><b>${fmt(info.paid_cents)}</b></div><div><span>${t('We owe')}</span><b>${fmt(info.owed_cents)}</b></div></div>
+    intro: `${waitInv.length ? `<div class="compare small warn">⚠️ ${t('{n} has an invoice waiting for approval: {x}. If this payment is for it, approve the invoice first and then pay it, so the cost is not counted twice.', { n: esc(s.name || info.sub.name), x: waitInv.map(i => `${esc(i.number)} (${fmt(i.total_cents)})`).join(', ') })}</div>` : ''}${dual ? `<div class="compare small">🔒 ${t('Every sub payment is approved by both owners: it is recorded when the other owner approves it.')}</div>` : ''}${suggest && !suggest.w9 ? `<div class="compare small">⚠️ ${t('This sub has no W-9 in Sub papers.')}</div>` : ''}<div class="money-strip small" style="margin-bottom:.6rem"><div><span>${t('Agreed')}</span><b>${fmt(info.agreed_cents)}</b></div><div><span>${t('Paid')}</span><b>${fmt(info.paid_cents)}</b></div><div><span>${t('We owe')}</span><b>${fmt(info.owed_cents)}</b></div></div>
       ${open.length && !docId ? `<div class="compare small">${t('They have approved invoices with a balance: {x}. If this payment is for one of them, choose it in "Apply to" (so the expense isn\'t counted twice).', { x: open.map(i => `${i.number} (${t('left')} ${fmt(i.remaining_cents)})`).join(', ') })}</div>` : ''}`,
     fields: [
       ...(open.length ? [{ name: 'doc_id', label: t('Apply to'), type: 'select', value: sel ? String(sel.id) : '', options: [['', t('Payment on the job agreement (no invoice)')], ...open.map(i => [String(i.id), `Invoice ${i.number} — ${t('left')} ${fmt(i.remaining_cents)}`])] }] : []),

@@ -3077,6 +3077,15 @@ window.ES_DICT = {
   "This row": "Este renglón",
   "Row that stays": "Renglón que se queda",
   "Joined": "Juntados",
+  "Counted twice?": "¿Contado dos veces?",
+  "This payment is on the job agreement, but invoice {x} ({m}) is also an expense. If it is the payment of that invoice, the cost is counted twice.": "Este pago está como pago al acuerdo, pero el invoice {x} ({m}) también es gasto. Si es el pago de ese invoice, el costo se está contando dos veces.",
+  "Apply to invoice {x}": "Aplicar al invoice {x}",
+  "Apply this payment to invoice {x}? The invoice already counts as the expense, so the payment's own expense is removed and the cost counts once. No money changes. Both owners approve it.": "¿Aplicar este pago al invoice {x}? El invoice ya cuenta como gasto, así que se quita el gasto propio del pago y el costo cuenta una sola vez. No cambia ningún dinero. Lo aprueban los dos dueños.",
+  "Applied: the cost counts once": "Aplicado: el costo cuenta una sola vez",
+  "{n} already has a payment of {m} ({d}) recorded without an invoice. Was it the payment of invoice {x}? If so, apply it so the cost is not counted twice.": "{n} ya tiene un pago de {m} ({d}) registrado sin invoice. ¿Fue el pago del invoice {x}? Si es así, aplíquelo para que el costo no se cuente dos veces.",
+  "Yes, apply it to {x}": "Sí, aplicarlo a {x}",
+  "{n} has an invoice waiting for approval: {x}. If this payment is for it, approve the invoice first and then pay it, so the cost is not counted twice.": "{n} tiene un invoice esperando aprobación: {x}. Si este pago es de ese invoice, primero apruebe el invoice y luego páguelo, para que el costo no se cuente dos veces.",
+  "Invoice {x} is also an expense. Fix it in Subcontractors → this payment → \"Apply to invoice\".": "El invoice {x} también es gasto. Arréglelo en Subcontratistas → este pago → \"Aplicar al invoice\".",
 };
 window.LEGACY_EN = {
   "Pendiente": "Not started",

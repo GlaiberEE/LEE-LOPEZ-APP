@@ -1266,3 +1266,6 @@ dialog .field > input[type=date]::-webkit-date-and-time-value, dialog .field > i
 .line.with-opt:first-child { border-top: 0; padding-top: 0; }
 /* v2.49: the same sub twice on a job */
 .sub-dup { margin-top: .3rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+/* v2.52: a sub payment counted twice */
+.pay-dup { margin-top: .35rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.compare.warn { border-color: var(--amber, #d89b2b); background: #FFF6E5; }

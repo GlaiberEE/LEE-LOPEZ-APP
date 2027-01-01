@@ -199,6 +199,7 @@ const HELP = [
       'Pestaña Subcontratistas de la obra: agregue al sub con lo acordado.',
       'Para poner cada sub en su trade: en Partidas toque ✎ en la partida y marque sus subs en "Subs de esta partida" (si estaba en otra partida, se cambia). También puede escoger la "Partida / trade" al agregar o editar al sub.',
       'Dueño: si el trade del sub no está en las opciones, escríbalo en "¿No está? Escriba otro" y toque "+ Agregar". Queda marcado y en la lista para la próxima vez (también al crear el usuario del sub).',
+      'Si el sub mandó invoice, páguelo aplicándolo a ese invoice ("Aplicar a"). Si un pago sale "⚠ ¿Contado dos veces?", toque "↪ Aplicar al invoice" y el costo cuenta una sola vez.',
       'Si el sub usa la app, al agregarlo escoja siempre su "Usuario en la app". Si lo agregó solo con su nombre, la app lo liga a su usuario sola cuando él mande algo, para que no se repita.',
       'El sub manda su estimado o invoice desde su app. Usted lo revisa en Inicio: aceptar el estimado lo suma a lo acordado; aprobar el invoice lo vuelve gasto.',
       'En su invoice, el sub escoge en cada renglón qué está cobrando: "Lo que usted cotizó" (su estimado y change orders aceptados, con lo que le falta por cobrar) o una partida de su oficio. Al revisarlo, la partida de cada renglón ya viene puesta.',
@@ -209,6 +210,7 @@ const HELP = [
       'Dinero → Cuentas → estado de cuenta de cada sub: lo pagado y lo que se le debe (PDF para mandarle).',
       'Si el sub no puede mandar su invoice (no sabe usar la app o no la tiene): "🧾 Invoice a nombre de un sub" (en Más, o en la pestaña Subs de la obra). Lo pueden hacer dueños, PMs, vendedores (en las obras que vendieron) y la oficina. Queda esperando y lo aprueba un dueño que NO sea quien lo hizo.']],
     en: ['Subs: estimates, invoices and payments', [
+      'If the sub sent an invoice, pay it by applying it to that invoice ("Apply to"). If a payment shows "⚠ Counted twice?", tap "↪ Apply to invoice" and the cost counts once.',
       'If the sub uses the app, always choose their "App user" when you add them. If you added them by name only, the app ties them to their user by itself when they send something, so they are not repeated.',
       'Job Subcontractors tab: add the sub with the agreed amount.',
       'To put each sub on their trade: in Line items tap ✎ on the line item and check its subs in "Subs on this line item" (if one was on another line item, it moves). You can also pick the "Line item / trade" when adding or editing the sub.',

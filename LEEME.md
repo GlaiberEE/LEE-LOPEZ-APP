@@ -51,6 +51,14 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.52.0: el costo de un sub no se cuenta dos veces
+
+- `POST /api/sub-payments/:id/apply` { doc_id }: un pago al acuerdo pasa a su invoice aprobado y se borra su gasto propio (queda completo en la bitácora). Siempre con los dos dueños.
+- `likelyInvoice()`: marca pagos y gastos que probablemente son el pago de un invoice (`maybe_for`, `dup_invoice`).
+- `summary()` trae `waiting_invoices` (invoices del sub sin aprobar) para el aviso en la ventana de pago.
+- `migrate()`: ya no toma las partes de un invoice repartido (`expenses.doc_id`) como pagos viejos, y quita las que tomó (v2.44 a v2.51), con bitácora.
+- Sin cambios a la base de datos.
+
 ## Nuevo en v2.51.0: avisos en el idioma de cada persona
 
 - Al abrir la app, si el servidor no tiene el idioma de la persona (`users.lang` vacío), la app se lo manda (`POST /api/me/lang`).

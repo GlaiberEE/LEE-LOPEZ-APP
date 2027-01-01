@@ -71,7 +71,8 @@ test('obra con plantilla de tareas', async () => {
 
 test('cálculos de dinero', async () => {
   await owner.post(`/api/jobs/${jobId}/expenses`, { date: '2026-11-02', category: 'material', description: 'Madera', vendor: 'Home Depot', bought_by: 'Glaiber', amount_cents: 300000, receipt: PNG });
-  await owner.post(`/api/jobs/${jobId}/expenses`, { date: '2026-11-03', category: 'retrabajo', description: 'Rehacer viga', amount_cents: 50000 });
+  // v2.52: dated this year (it was fixed to 2026-11-03, so "rework this year" became 0 when the year changed)
+  await owner.post(`/api/jobs/${jobId}/expenses`, { date: new Date().toISOString().slice(0, 10), category: 'retrabajo', description: 'Rehacer viga', amount_cents: 50000 });
   const sub = (await owner.post(`/api/jobs/${jobId}/subs`, { name: 'Roofing Co', trade: 'Techo', agreed_cents: 400000 })).data.id;
   await owner.post(`/api/jobs/${jobId}/expenses`, { date: '2026-11-04', category: 'material', description: 'Pago 1', amount_cents: 150000, sub_id: sub });
   await owner.post(`/api/jobs/${jobId}/changes`, { date: '2026-11-04', description: 'Ventilador extra', cost_cents: 20000, price_cents: 80000, status: 'aprobado' });
