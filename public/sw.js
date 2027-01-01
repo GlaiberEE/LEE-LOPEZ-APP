@@ -32,9 +32,13 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   e.waitUntil(fetch('/api/push/latest', { credentials: 'same-origin', cache: 'no-store' })
     .then(r => r.json()).catch(() => ({ title: 'Elevated Exteriors', body: '', url: '#/' }))
-    .then(n => self.registration.showNotification(n.title || 'Elevated Exteriors', {
-      body: n.body || '', icon: '/brand/icon-192.png', badge: '/brand/favicon-32.png', data: { url: n.url || '#/' }, tag: 'ee', renotify: true,
-    })));
+    .then(n => {
+      // v2.48: the number on the app icon (phones that support it)
+      try { if (self.navigator.setAppBadge) n.pending ? self.navigator.setAppBadge(n.pending) : self.navigator.clearAppBadge(); } catch (x) { /* */ }
+      return self.registration.showNotification(n.title || 'Elevated Exteriors', {
+        body: n.body || '', icon: '/brand/icon-192.png', badge: '/brand/favicon-32.png', data: { url: n.url || '#/' }, tag: 'ee', renotify: true,
+      });
+    }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

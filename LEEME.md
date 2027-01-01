@@ -51,6 +51,31 @@ No hay que instalar nada más: no usa `npm install` ni paquetes externos.
 - **Opiniones de clientes** (menú de los dueños): contestadas, promedio, recomendación (NPS), por llamar; promedio por pregunta, por PM, por tipo de proyecto y por sub; todas las respuestas; las que no han contestado, con su enlace.
 - Las obras que ya estaban terminadas antes de esta versión no reciben encuesta.
 
+## Nuevo en v2.51.0: avisos en el idioma de cada persona
+
+- Al abrir la app, si el servidor no tiene el idioma de la persona (`users.lang` vacío), la app se lo manda (`POST /api/me/lang`).
+- `notify()` traduce el texto libre dentro del aviso (`x`) con la misma traducción con caché de la app, antes de despertar el teléfono (máx. 6 s; sin clave de AI, sale como estaba).
+- `GET /api/change-requests` trae `summary_tr` / `reason_tr` en el idioma de quien lee.
+- Sin cambios a la base de datos.
+
+## Nuevo en v2.50.0: juntar renglones repetidos de un sub
+
+- `POST /api/subs/:id/merge` { into }: mueve `sub_payments`, `expenses`, `sub_docs` y `job_used` al renglón que se queda, suma lo acordado y quita el repetido. Siempre con los dos dueños (guard.js). Respeta el periodo cerrado. Bitácora con el renglón quitado completo.
+- Sin cambios a la base de datos.
+
+## Nuevo en v2.49.0: un sub no se repite en la obra
+
+- `lib/subrow.js`: si la app busca "el sub de este usuario" en una obra y no lo encuentra, primero liga el renglón que se agregó solo con su nombre (mismo nombre) en vez de crear otro. Queda en la bitácora.
+- Agregar uno que ya está: 409 con instrucciones (✎ y escoger usuario), o confirmar si es otro contrato.
+- Los repetidos de antes se marcan en Subcontratistas; uno vacío se puede quitar. No se borra ni cambia nada solo.
+- Sin cambios a la base de datos.
+
+## Nuevo en v2.48.0: opciones en los renglones del invoice del sub, y avisos que abren "Por revisar"
+
+- `GET /api/docs/options?job=` (solo subs): lo que cotizó (con lo que falta por cobrar) y las partidas de su oficio (sin precios). Cada renglón guarda `src` y `line_id`; al aprobar, el reparto por partida ya viene puesto.
+- Los avisos de cosas por revisar abren `#/revisar`; el ícono de la app muestra el número (donde el teléfono lo permite).
+- Sin cambios a la base de datos.
+
 ## Nuevo en v2.47.0: "Por revisar" ordenado e íconos nuevos
 
 - El aviso del Inicio abre **Por revisar** (`#/revisar`): solo lo que suma al número, por tipo, con un botón por renglón. El número sale de la misma lista (`lib/toreview.js`), así nunca se descuadran.

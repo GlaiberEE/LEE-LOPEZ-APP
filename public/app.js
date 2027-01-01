@@ -587,6 +587,8 @@ const TABS_MOBILE = () => {
 };
 async function logout() { await api('POST', '/api/logout'); ME = null; location.hash = '#/'; boot(); }
 function renderNav() {
+  // v2.48: the number on the app icon (phones and computers that support it), the same as "To review"
+  try { if (ME && navigator.setAppBadge) { if (ME.pending) navigator.setAppBadge(ME.pending).catch(() => {}); else navigator.clearAppBadge().catch(() => {}); } } catch { /* */ }
   const nav = $('#nav'), top = $('#topbar'), tab = $('#tabbar');
   document.body.classList.toggle('signed-in', !!ME);
   if (!ME) { nav.hidden = true; top.hidden = true; tab.hidden = true; renderFab(); return; }
@@ -841,6 +843,9 @@ async function boot() {
   checkVersion(st);
   COMPANIES = await api('GET', '/api/companies').catch(() => []);
   document.body.dataset.company = COMPANY.key;
+  // v2.51: if the server does not know this person's language yet (they never tapped ES | EN), it learns the one the
+  // app is showing, so their phone notices come in that language
+  if (ME && !ME.lang && LANG) { ME.lang = LANG; api('POST', '/api/me/lang', { lang: LANG }).catch(() => {}); }
   if (ME && ME.lang && ME.lang !== LANG) {   // el idioma elegido por la persona la sigue en cualquier dispositivo
     LANG = ME.lang; document.documentElement.lang = LANG;
     try { localStorage.setItem('ee_lang', LANG); } catch { /* */ }
@@ -1364,7 +1369,7 @@ async function tabSubs(box, d, { id, workers, reload }) {
   box.innerHTML = `<div class="card"><div class="row between"><h2>${t('Subcontractors and crew on this job')}</h2><span class="row wrap">${SUBINV() ? `<a class="btn" href="#/invoice-sub/${id}">🧾 ${t('Invoice on behalf of a sub')}</a>` : ''}<button class="primary" id="as">${t('+ Add')}</button></span></div>
     <p class="small muted">${t('Record what was agreed with each person and every payment (partial or full, with payment method and date). Payments on an invoice don\'t add another expense: the invoice is already an expense.')}</p>
     ${d.subs.length ? `<div class="table-wrap"><table><thead><tr><th>${t('Name')}</th><th>${t('Trade')}</th><th class="num">${t('Agreed')}</th><th class="num">${t('Paid')}</th><th class="num">${t('We owe')}</th><th></th></tr></thead><tbody>
-      ${d.subs.map(s => `<tr data-id="${s.id}"><td><b>${esc(s.name)}</b>${s.user_name ? `<div class="small muted">${t('user: {x}', { x: esc(s.user_name) })}</div>` : ''}</td><td>${esc(s.trade)}${s.trades ? `<div class="tr-chips">${tradeChips(s.trades.split(','))}</div>` : ''}</td>
+      ${d.subs.map(s => `<tr data-id="${s.id}"><td><b>${esc(s.name)}</b>${s.user_name ? `<div class="small muted">${t('user: {x}', { x: esc(s.user_name) })}</div>` : ''}${s.dup ? `<div class="sub-dup"><span class="badge b-late">⚠ ${t('Repeated')}</span> <span class="small">${s.dup_empty ? t('This row has nothing recorded.') : !s.user_id ? t('Added by name only: open ✎ and choose their app user.') : t('The same person is on this job twice.')}</span>${s.dup_empty ? ` <button class="sm" data-dupdel>${t('Remove repeated')}</button>` : ME.role === 'owner' && !ME.isPm ? ` <button class="sm" data-dupjoin>${t('Join repeated')}</button>` : ''}</div>` : ''}</td><td>${esc(s.trade)}${s.trades ? `<div class="tr-chips">${tradeChips(s.trades.split(','))}</div>` : ''}</td>
         <td class="num">${fmt(s.agreed_cents)}</td><td class="num">${fmt(s.paid_cents)}</td><td class="num ${s.agreed_cents - s.paid_cents < 0 ? 'neg' : ''}"><b>${fmt(s.agreed_cents - s.paid_cents)}</b></td>
         <td class="nowrap"><button class="sm primary" data-pay>${t('+ Payment')}</button> <button class="sm" data-ed>✎</button></td></tr>
         ${(s.payments || []).map(p => `<tr class="small paym" data-pid="${p.id}"><td></td><td colspan="2" class="muted">↳ ${fdate(p.date)} · <b>${esc(payLabel(p.method) || '—')}</b>${p.reference ? ' ' + esc(p.reference) : ''}${p.doc_number ? ` · Invoice ${esc(p.doc_number)}` : ''}${p.note ? ` · ${esc(p.note)}` : ''}
@@ -1404,7 +1409,13 @@ async function tabSubs(box, d, { id, workers, reload }) {
       const boxes = $$('[data-checks="trades"] input', dlg); if (!boxes.some(c => c.checked)) boxes.forEach(c => { c.checked = k.trades.includes(c.value); });
     });
   };
-  $('#as').onclick = async () => { if (await formDialog({ title: t('Add subcontractor / person'), fields: [...pickField, ...subFields()], onOpen: bindPick, onSubmit: async ({ trades, pick, line_id, ...v }) => { const r = await api('POST', `/api/jobs/${id}/subs`, { ...v, user_id: v.user_id || null, ...(trades.length ? { trades } : {}) }); if (r && r.id && line_id) await api('PUT', `/api/subs/${r.id}/line`, { line_id: Number(line_id) }); if (r && r.assigned) setTimeout(() => toast(t('{n} tasks from their trades were assigned to them', { n: r.assigned })), 300); } })) reload(); };
+  $('#as').onclick = async () => { if (await formDialog({ title: t('Add subcontractor / person'), fields: [...pickField, ...subFields()], onOpen: bindPick, onSubmit: async ({ trades, pick, line_id, ...v }) => { const send = { ...v, user_id: v.user_id || null, ...(trades.length ? { trades } : {}) };
+      // v2.49: the same person already on this job → it says so; a second contract (same trade) only if confirmed
+      let r; try { r = await api('POST', `/api/jobs/${id}/subs`, send); } catch (e) {
+        if (e.status !== 409 || /✎/.test(e.message)) throw e;
+        if (!await confirmDialog('⚠️ ' + e.message, t('Yes, it is another contract: add'))) throw new Error(t('Not added.'));
+        r = await api('POST', `/api/jobs/${id}/subs`, { ...send, confirm_same: true });
+      } if (r && r.id && line_id) await api('PUT', `/api/subs/${r.id}/line`, { line_id: Number(line_id) }); if (r && r.assigned) setTimeout(() => toast(t('{n} tasks from their trades were assigned to them', { n: r.assigned })), 300); } })) reload(); };
   // UX-2: sub payments recorded as expenses that count for no sub ($0 paid). Each one is linked here;
   // linking goes through the same approval as a payment (both owners) and does not add another expense.
   if (ME.role === 'owner' && d.subs.length) {
@@ -1440,6 +1451,23 @@ async function tabSubs(box, d, { id, workers, reload }) {
     const s = d.subs.find(x => x.id === Number(tr.dataset.id));
     $('[data-ed]', tr).onclick = async () => { if (await formDialog({ title: t('Edit'), fields: subFields(s), onSubmit: async ({ line_id, ...v }) => { if (line_id !== undefined && String(line_id || '') !== String(s.line_id || '')) await api('PUT', `/api/subs/${s.id}/line`, { line_id: line_id ? Number(line_id) : null }); return api('PUT', `/api/subs/${s.id}`, { ...v, user_id: v.user_id || null, _expect: { agreed_cents: s.agreed_cents } }); } })) reload(); };
     $('[data-pay]', tr).onclick = () => subPayDialog(s, { after: reload, suggest: tr._plan });
+    // v2.49: a repeated row with nothing recorded can be removed here (the same rule as deleting a sub)
+    // v2.49: join this repeated row into another row of the same person (both owners approve it)
+    const dj = $('[data-dupjoin]', tr); if (dj) dj.onclick = async () => {
+      const nm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+      const others = d.subs.filter(o => o.id !== s.id && o.dup && (nm(o.name) === nm(s.name) || (o.user_id && o.user_id === s.user_id)));
+      if (!others.length) return toast(t('There is no other row of this person to join'), true);
+      const lbl = o => `${o.name} · ${o.trade || '—'} · ${t('agreed')} ${fmt(o.agreed_cents)} · ${t('paid')} ${fmt(o.paid_cents)}${o.user_name ? ' · ' + t('user: {x}', { x: o.user_name }) : ''}`;
+      const ok = await formDialog({ title: t('Join repeated rows of {x}', { x: s.name }), submit: t('Join'),
+        intro: `<p class="small">${t('Everything recorded on this row (payments, invoices, expenses) goes to the row you choose, and the agreed amounts add up. No amount or date changes. Then this row is removed. Both owners approve it.')}</p><p class="small muted">${t('This row')}: ${esc(lbl(s))}</p>`,
+        fields: [{ name: 'into', label: t('Row that stays'), type: 'select', value: String(others[0].id), options: others.map(o => [String(o.id), lbl(o)]) }],
+        onSubmit: async v => { const r = await api('POST', `/api/subs/${s.id}/merge`, { into: Number(v.into) }); setTimeout(() => toast(r && r.pending ? t('Sent to the other owner for approval. It is not applied until they approve it.') : t('Joined')), 50); return r; } });
+      if (ok) reload();
+    };
+    const dd = $('[data-dupdel]', tr); if (dd) dd.onclick = async () => {
+      if (!await confirmDialog(t('Remove this repeated row of {x}? It has nothing recorded (no agreed amount, payments, invoices or expenses).', { x: s.name }), t('Remove repeated'))) return;
+      try { await api('DELETE', `/api/subs/${s.id}`); toast(t('Removed')); reload(); } catch (x) { toast(x.message, true); }
+    };
     if (ME.role === 'owner' && !ME.isPm) subPlanRow(tr, s, reload);
     if (false) $('[data-pay]', tr).onclick = async () => {
       const pend = (await api('GET', `/api/docs?job=${id}`)).filter(x => x.sub_id === s.id && x.type === 'invoice' && x.status === 'aprobado' && !x.paid_at);
@@ -2465,7 +2493,10 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
   const isInv = type === 'invoice';
   const decided = doc && ['aceptado', 'aprobado'].includes(doc.status);
   const isCO = type === 'change_order';
-  const lines = doc ? doc.lines.map(l => ({ ...l })) : fromEst && !isCO ? fromEst.lines.map(l => ({ ...l })) : [{ desc: '', qty: 1, unit_cents: 0 }];
+  const lines = doc ? doc.lines.map(l => ({ ...l })) : fromEst && !isCO ? fromEst.lines.map((l, i) => ({ ...l, src: `e:${fromEst.id}:${i}` })) : [{ desc: '', qty: 1, unit_cents: 0 }];
+  // v2.48: on a sub's invoice each line can pick what it bills: what he quoted, or a line item of his trade
+  const pickOpts = isInv && ME.role === 'worker' && !asOwner && (!doc || ['enviado', 'rechazado'].includes(doc.status) || decided);
+  let OPT = { quoted: [], line_items: [] };
   const d = document.createElement('dialog');
   const jobSel = doc || fromEst ? `<input type="hidden" name="job_id" value="${(doc || fromEst).job_id}"><p><b>${esc((doc || fromEst).client_name)}</b> · ${esc((doc || fromEst).address || '')}</p>`
     : `<div class="field full"><label>${t('Job')} *</label><select name="job_id">${jobs.map(j => `<option value="${j.id}" ${j.id === jobId ? 'selected' : ''}>${esc(j.client_name)}${j.address ? ' — ' + esc(j.address) : ''}</option>`).join('')}</select></div>`;
@@ -2493,7 +2524,13 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
   document.body.appendChild(d);
   const box = $('.lines', d);
   const draw = () => {
-    box.innerHTML = lines.map((l, i) => `<div class="line" data-i="${i}"><input data-k="desc" placeholder="${t('Description')}" value="${esc(l.desc)}">
+    const hasOpt = pickOpts && (OPT.quoted.length || OPT.line_items.length);
+    const cur = l => l.src ? 'q:' + l.src : l.line_id ? 'l:' + l.line_id : '';
+    const optSel = l => !hasOpt ? '' : `<select class="line-opt" data-k="opt" aria-label="${t('What is this line for?')}"><option value="">${t('Choose what it is for…')}</option>
+      ${OPT.quoted.length ? `<optgroup label="${t('What you quoted')}">${OPT.quoted.map(q => `<option value="q:${q.src}" ${cur(l) === 'q:' + q.src ? 'selected' : ''} ${q.left_cents <= 0 && cur(l) !== 'q:' + q.src ? 'disabled' : ''}>${esc(q.number)} · ${esc(q.desc)} — ${q.left_cents > 0 ? t('{x} left', { x: fmt(q.left_cents) }) : t('already billed')}</option>`).join('')}</optgroup>` : ''}
+      ${OPT.line_items.length ? `<optgroup label="${t('Line items of your trade')}">${OPT.line_items.map(x => `<option value="l:${x.id}" ${cur(l) === 'l:' + x.id ? 'selected' : ''}>${esc(x.code)} ${esc(x.name)}</option>`).join('')}</optgroup>` : ''}
+      <option value="other" ${!cur(l) && l.desc ? 'selected' : ''}>${t('Something else (write it)')}</option></select>`;
+    box.innerHTML = lines.map((l, i) => `<div class="line ${hasOpt ? 'with-opt' : ''}" data-i="${i}">${optSel(l)}<input data-k="desc" placeholder="${t('Description')}" value="${esc(l.desc)}">
       <input data-k="qty" inputmode="decimal" value="${esc(l.qty)}" aria-label="${t('Quantity')}"><input data-k="unit" inputmode="decimal" placeholder="0.00" value="${l.unit_cents ? (l.unit_cents / 100).toFixed(2) : ''}" aria-label="${t('Price')}">
       <span class="amt">${fmt(Math.round((Number(l.qty) || 0) * (l.unit_cents || 0)))}</span>${lines.length > 1 ? '<button type="button" class="sm link" data-rm aria-label="✕">✕</button>' : '<span></span>'}</div>`).join('');
     $$('.line', box).forEach(row => {
@@ -2505,6 +2542,12 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
         $('.amt', row).textContent = fmt(Math.round((Number(l.qty) || 0) * (l.unit_cents || 0))); total();
       }; });
       const rm = $('[data-rm]', row); if (rm) rm.onclick = () => { lines.splice(Number(row.dataset.i), 1); draw(); };
+      const os = $('select[data-k="opt"]', row); if (os) os.onchange = () => {
+        const v = os.value; delete l.src; delete l.line_id;
+        if (v.startsWith('q:')) { const q = OPT.quoted.find(x => x.src === v.slice(2)); if (q) { l.src = q.src; l.desc = q.desc; l.qty = 1; l.unit_cents = q.left_cents || q.amount_cents; if (q.line_id) l.line_id = q.line_id; } }
+        else if (v.startsWith('l:')) { const x = OPT.line_items.find(y => 'l:' + y.id === v); if (x) { l.line_id = x.id; if (!l.desc) l.desc = [x.code, x.name].filter(Boolean).join(' '); } }
+        draw(); const di = $(`.line[data-i="${row.dataset.i}"] input[data-k="${v.startsWith('l:') || v === 'other' ? 'desc' : 'unit'}"]`, d); if (di) di.focus();
+      };
     });
     total();
   };
@@ -2523,8 +2566,18 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
     ts.innerHTML = `<option value="">${t('Choose the trade…')}</option>` + list.map(x => `<option value="${x.id}" ${x.id === pre ? 'selected' : ''}>${esc([x.code, x.trade].filter(Boolean).join(' · ') || ('#' + x.id))}</option>`).join('');
     tf.hidden = false;
   };
-  const js = $('select[name="job_id"]', d); if (js) js.addEventListener('change', loadTrades);
-  loadTrades();
+  const loadOpts = async () => {
+    if (!pickOpts) return;
+    const jid = Number($('[name="job_id"]', d).value); if (!jid) return;
+    const o = await api('GET', `/api/docs/options?job=${jid}`).catch(() => null);
+    if (!o || Number($('[name="job_id"]', d).value) !== jid) return;
+    OPT = o;
+    // lines that came from the estimate take the line item of their option
+    for (const l of lines) if (l.src && l.line_id === undefined) { const q = OPT.quoted.find(x => x.src === l.src); if (q && q.line_id) l.line_id = q.line_id; }
+    draw();
+  };
+  const js = $('select[name="job_id"]', d); if (js) { js.addEventListener('change', loadTrades); js.addEventListener('change', () => { OPT = { quoted: [], line_items: [] }; for (const l of lines) { delete l.src; delete l.line_id; } loadOpts(); }); }
+  loadTrades(); loadOpts();
   const close = () => { d.close(); d.remove(); };
   $('[data-x]', d).onclick = close;
   d.addEventListener('cancel', e => { e.preventDefault(); close(); });
@@ -2536,7 +2589,7 @@ async function docDialog({ type, jobs, jobId, doc, fromEst, after, asOwner }) {
       if (!tf.hidden && !ts.value) throw new Error(t('Choose which trade it is for'));
       btn.disabled = true;
       const body = { job_id: Number(f.job_id.value), type, number: f.number.value.trim(), date: f.date.value, due_date: f.due_date ? f.due_date.value : '',
-        description: f.description.value.trim(), notes: f.notes.value.trim(), lines: lines.filter(l => l.desc.trim() || l.unit_cents).map(l => ({ desc: l.desc.trim(), qty: Number(l.qty), unit_cents: l.unit_cents })),
+        description: f.description.value.trim(), notes: f.notes.value.trim(), lines: lines.filter(l => l.desc.trim() || l.unit_cents).map(l => ({ desc: l.desc.trim(), qty: Number(l.qty), unit_cents: l.unit_cents, ...(l.src ? { src: l.src } : {}), ...('line_id' in l && l.line_id !== undefined ? { line_id: l.line_id } : {}) })),
         file: await readDocFile(f.file.files[0], true), from_estimate_id: fromEst ? fromEst.id : undefined, reason: f.reason ? f.reason.value.trim() : undefined,
         sub_id: !tf.hidden && ts.value ? Number(ts.value) : undefined };
       const r = doc ? await api('PUT', `/api/docs/${doc.id}`, body) : await api('POST', '/api/docs', body);
@@ -3943,10 +3996,10 @@ async function changeRequestsCard(box, refresh) {
   if (!r.to_approve.length && !r.mine.length) { box.remove(); return; }
   box.className = 'card notices';
   box.innerHTML = `<h2>🔒 ${t('Changes to approve')}</h2>
-    ${r.to_approve.map(c => `<div class="creq" data-id="${c.id}"><div><b>${esc(c.by)}</b> ${t('requests')}: <b>${esc(c.summary)}</b>${c.client_name ? ` <span class="small muted">· ${esc(c.client_name)}</span>` : ''}</div>
-      <div class="small">${t('Reason')}: “${esc(c.reason)}” · ${fdayLocal(c.created_at)}${c.first_by_name ? ` · <span class="badge b-hecho">✔ ${t('{x} already signed off', { x: esc(c.first_by_name) })}</span>` : ''}</div>${diffRows(c.before, c.proposed)}
+    ${r.to_approve.map(c => `<div class="creq" data-id="${c.id}"><div><b>${esc(c.by)}</b> ${t('requests')}: <b>${esc(c.summary_tr || c.summary)}</b>${c.client_name ? ` <span class="small muted">· ${esc(c.client_name)}</span>` : ''}</div>
+      <div class="small">${t('Reason')}: “${esc(c.reason_tr || c.reason)}” · ${fdayLocal(c.created_at)}${c.first_by_name ? ` · <span class="badge b-hecho">✔ ${t('{x} already signed off', { x: esc(c.first_by_name) })}</span>` : ''}</div>${diffRows(c.before, c.proposed)}
       <div class="row"><input data-note placeholder="${esc(t('Note (optional)'))}" style="flex:1;min-width:140px"><button class="sm danger" data-rej>${t('Don\'t approve')}</button><button class="sm primary" data-ok>✓ ${t('Approve')}</button></div></div>`).join('')}
-    ${r.mine.length ? `<h3>${t('My requests waiting for the other owner')}</h3>${r.mine.map(c => `<div class="creq mine" data-id="${c.id}"><span class="small">⏳ ${esc(c.summary)} · “${esc(c.reason)}”</span><button class="sm" data-cancel>${t('Cancel')}</button></div>`).join('')}` : ''}`;
+    ${r.mine.length ? `<h3>${t('My requests waiting for the other owner')}</h3>${r.mine.map(c => `<div class="creq mine" data-id="${c.id}"><span class="small">⏳ ${esc(c.summary_tr || c.summary)} · “${esc(c.reason_tr || c.reason)}”</span><button class="sm" data-cancel>${t('Cancel')}</button></div>`).join('')}` : ''}`;
   $$('.creq', box).forEach(el => {
     const id = el.dataset.id, note = () => ($('[data-note]', el) || {}).value || '';
     const ok = $('[data-ok]', el); if (ok) ok.onclick = async () => { try { const r = await api('POST', `/api/change-requests/${id}/decide`, { action: 'approve', note: note() }); toast(r && r.first ? t('Done: the other owner still needs to approve it') : t('Approved: the change was applied')); } catch (e) { toast(e.message, true); } refresh(); };
@@ -4008,8 +4061,8 @@ async function pmRequestsCard(box) {
   const ST = { aprobado: ['b-hecho', t('Approved#autorizado')], rechazado: ['b-urg', t('Not approved')], cancelado: ['b-pendiente', t('Cancelled')], conflicto: ['b-urg', t('Not applied')] };
   box.className = 'card';
   box.innerHTML = `<h2>🔒 ${t('My requests to the owners')}</h2>
-    ${r.mine.map(c => `<div class="creq mine" data-id="${c.id}"><span class="small">⏳ ${esc(c.summary)}</span><button class="sm" data-cancel>${t('Cancel')}</button></div>`).join('')}
-    ${r.recent.slice(0, 6).map(c => `<div class="creq mine"><span class="small"><span class="badge ${(ST[c.status] || [])[0]}">${(ST[c.status] || [])[1] || c.status}</span> ${esc(c.summary)}${c.decision_note ? ` · “${esc(c.decision_note)}”` : ''}</span></div>`).join('')}`;
+    ${r.mine.map(c => `<div class="creq mine" data-id="${c.id}"><span class="small">⏳ ${esc(c.summary_tr || c.summary)}</span><button class="sm" data-cancel>${t('Cancel')}</button></div>`).join('')}
+    ${r.recent.slice(0, 6).map(c => `<div class="creq mine"><span class="small"><span class="badge ${(ST[c.status] || [])[0]}">${(ST[c.status] || [])[1] || c.status}</span> ${esc(c.summary_tr || c.summary)}${c.decision_note ? ` · “${esc(c.decision_note)}”` : ''}</span></div>`).join('')}`;
   $$('[data-cancel]', box).forEach(b => { b.onclick = async () => { await act(() => api('POST', `/api/change-requests/${b.closest('[data-id]').dataset.id}/cancel`), t('Request cancelled')); pmRequestsCard(box); }; });
 }
 // Dueños: vigilancia de project managers.

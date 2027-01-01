@@ -1260,3 +1260,9 @@ dialog .field > input[type=date]::-webkit-date-and-time-value, dialog .field > i
 .rv-sec > .card > h2, .rv-sec > .card > .row.between > h2, .rv-wait > .card > h2 { display: none; }
 .rv-sec > .card > .row.between { justify-content: flex-end; }
 .menu-item .mi-ic svg { width: 1.7rem; height: 1.7rem; color: var(--lime-dark); }
+/* v2.48: a sub's invoice line picks what it bills */
+.line.with-opt .line-opt { grid-column: 1 / -1; font-size: .92rem; }
+.line.with-opt { padding: .5rem 0 .6rem; border-top: 1px dashed var(--line); }
+.line.with-opt:first-child { border-top: 0; padding-top: 0; }
+/* v2.49: the same sub twice on a job */
+.sub-dup { margin-top: .3rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
